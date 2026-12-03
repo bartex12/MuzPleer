@@ -8,12 +8,12 @@ import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.widget.LinearLayout
-import android.widget.SeekBar
 import android.widget.TextView
 import androidx.fragment.app.Fragment
 import com.example.muzpleer.R
 import com.example.muzpleer.audio.EqualizerManager
 import com.example.muzpleer.databinding.FragmentEqualizerBinding
+import com.example.muzpleer.ui.view.KnobView
 import com.example.muzpleer.ui.view.VerticalSliderView
 import com.example.muzpleer.util.accentColor
 import com.example.muzpleer.util.panelLightColor
@@ -29,7 +29,7 @@ class EqualizerFragment : Fragment() {
 
     private val sliders = mutableListOf<VerticalSliderView>()
     private val dbLabels = mutableListOf<TextView>()
-    private val presetChips = mutableListOf<Chip>() // последний элемент - «Свой»
+    private val presetChips = mutableListOf<Chip>() // первый элемент - «Свой»
 
     override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?): View {
         _binding = FragmentEqualizerBinding.inflate(inflater, container, false)
@@ -54,17 +54,9 @@ class EqualizerFragment : Fragment() {
 
         buildPresetChips()
         buildBands()
-        setupSeek(binding.sbBass, binding.tvBass, eq.bassSupported, { eq.bass }, { eq.setBass(it) }) {
-            getString(R.string.eq_bass, it / 10)
-        }
-        setupSeek(binding.sbVirtualizer, binding.tvVirtualizer, eq.virtualizerSupported,
-            { eq.virtualizerStrength }, { eq.setVirtualizer(it) }) {
-            getString(R.string.eq_virtualizer, it / 10)
-        }
-        binding.btnReset.backgroundTintList = ColorStateList.valueOf(requireContext().panelLightColor())
-        binding.btnReset.setOnClickListener {
-            eq.reset()
-            refreshAll()
+        setupKnob(binding.colBass, binding.knobBass, eq.bassSupported, eq.bass) { eq.setBass(it) }
+        setupKnob(binding.colVirtualizer, binding.knobVirtualizer, eq.virtualizerSupported, eq.virtualizerStrength) {
+            eq.setVirtualizer(it)
         }
         updateEnabledLook()
     }
@@ -77,7 +69,8 @@ class EqualizerFragment : Fragment() {
     private fun buildPresetChips() {
         binding.chipsPresets.removeAllViews()
         presetChips.clear()
-        val names = eq.presetNames.map { translate(it) } + getString(R.string.eq_custom)
+        //«Свой» крайний слева: пользователь сразу видит, что чип включился, когда начал двигать полосы
+        val names = listOf(getString(R.string.eq_custom)) + eq.presetNames.map { translate(it) }
         for ((i, name) in names.withIndex()) {
             val chip = Chip(requireContext()).apply {
                 text = name
@@ -88,8 +81,9 @@ class EqualizerFragment : Fragment() {
                 chipStrokeColor = ColorStateList.valueOf(Color.WHITE)
                 chipStrokeWidth = resources.displayMetrics.density
                 setOnClickListener {
-                    //«Свой» - не пресет: просто оставляем полосы как есть
-                    if (i < eq.presetNames.size) { eq.setPreset(i); refreshAll() } else refreshAll()
+                    //«Свой» - не пресет: полосы остаются как есть
+                    eq.setPreset(i - 1)
+                    refreshAll()
                 }
             }
             presetChips.add(chip)
@@ -99,7 +93,7 @@ class EqualizerFragment : Fragment() {
     }
 
     private fun markPreset() {
-        val idx = if (eq.preset in eq.presetNames.indices) eq.preset else presetChips.size - 1
+        val idx = if (eq.preset in eq.presetNames.indices) eq.preset + 1 else 0
         presetChips.forEachIndexed { i, c -> c.isChecked = i == idx }
     }
 
@@ -152,34 +146,17 @@ class EqualizerFragment : Fragment() {
         val levels = eq.currentLevels()
         sliders.forEachIndexed { i, s -> s.value = levels.getOrElse(i) { 0 }; dbLabels[i].text = dbText(s.value) }
         markPreset()
-        binding.sbBass.progress = eq.bass
-        binding.sbVirtualizer.progress = eq.virtualizerStrength
-        binding.tvBass.text = getString(R.string.eq_bass, eq.bass / 10)
-        binding.tvVirtualizer.text = getString(R.string.eq_virtualizer, eq.virtualizerStrength / 10)
+        binding.knobBass.value = eq.bass
+        binding.knobVirtualizer.value = eq.virtualizerStrength
     }
 
-    private fun setupSeek(
-        bar: SeekBar, label: TextView, supported: Boolean,
-        get: () -> Int, set: (Int) -> Unit, text: (Int) -> String
-    ) {
+    private fun setupKnob(col: View, knob: KnobView, supported: Boolean, initial: Int, set: (Int) -> Unit) {
         if (!supported) {
-            bar.visibility = View.GONE; label.visibility = View.GONE
+            col.visibility = View.INVISIBLE
             return
         }
-        val accent = requireContext().accentColor()
-        bar.progressTintList = ColorStateList.valueOf(accent)
-        bar.thumbTintList = ColorStateList.valueOf(accent)
-        bar.progress = get()
-        label.text = text(get())
-        bar.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
-            override fun onProgressChanged(s: SeekBar?, progress: Int, fromUser: Boolean) {
-                if (!fromUser) return
-                set(progress)
-                label.text = text(progress)
-            }
-            override fun onStartTrackingTouch(s: SeekBar?) {}
-            override fun onStopTrackingTouch(s: SeekBar?) {}
-        })
+        knob.value = initial
+        knob.onChange = set
     }
 
     //приглушаем органы управления, пока эквалайзер выключен (менять можно, звук не меняется)
@@ -187,8 +164,8 @@ class EqualizerFragment : Fragment() {
         val a = if (eq.enabled) 1f else 0.5f
         binding.chipsPresets.alpha = a
         binding.bandsContainer.alpha = a
-        binding.sbBass.alpha = a
-        binding.sbVirtualizer.alpha = a
+        binding.colBass.alpha = a
+        binding.colVirtualizer.alpha = a
     }
 
     private fun translate(name: String) = when (name) {

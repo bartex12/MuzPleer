@@ -159,16 +159,6 @@ class EqualizerManager(context: Context, private val player: ExoPlayer) {
         save()
     }
 
-    /** Все полосы в ноль, бас и объём выключены. */
-    fun reset() {
-        preset = -1
-        levels = IntArray(bandCount)
-        bass = 0
-        virtualizerStrength = 0
-        applyAll()
-        save()
-    }
-
     private companion object {
         const val PREFS = "equalizer"
         const val KEY_ENABLED = "enabled"
