@@ -218,7 +218,6 @@
     <string name="sleep_timer_zero">Выберите время больше нуля</string>
     <string name="equalizer">Эквалайзер</string>
     <string name="eq_enable">Включить эквалайзер</string>
-    <string name="eq_presets">Пресет</string>
     <string name="eq_custom">Свой</string>
     <string name="eq_bass">Бас</string>
     <string name="eq_virtualizer">Объём</string>

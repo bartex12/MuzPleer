@@ -8,6 +8,7 @@ import android.util.AttributeSet
 import android.view.MotionEvent
 import android.view.View
 import com.example.muzpleer.util.accentColor
+import com.example.muzpleer.util.panelLightColor
 import kotlin.math.atan2
 import kotlin.math.cos
 import kotlin.math.min
@@ -33,20 +34,21 @@ class KnobView @JvmOverloads constructor(
     private val tickOff = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = Color.argb(110, 255, 255, 255); strokeWidth = 2 * d; strokeCap = Paint.Cap.ROUND
     }
-    private val body = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.rgb(62, 62, 92) }
+    //цвет корпуса - как у чипсов (цвет панелей темы)
+    private val body = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = context.panelLightColor() }
     private val rim = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = Color.argb(160, 20, 20, 30); style = Paint.Style.STROKE; strokeWidth = 3 * d
     }
     private val dot = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE }
     private val label = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = Color.WHITE; textSize = 11 * d; textAlign = Paint.Align.CENTER
+        color = Color.WHITE; textSize = 10 * d; textAlign = Paint.Align.CENTER
     }
     private val valuePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = Color.WHITE; textSize = 16 * d; textAlign = Paint.Align.CENTER
+        color = Color.WHITE; textSize = 14 * d; textAlign = Paint.Align.CENTER
     }
 
     override fun onMeasure(w: Int, h: Int) {
-        val size = min(MeasureSpec.getSize(w), (180 * d).toInt())
+        val size = min(MeasureSpec.getSize(w), (120 * d).toInt())
         setMeasuredDimension(size, size)
     }
 
@@ -73,7 +75,7 @@ class KnobView @JvmOverloads constructor(
         c.drawCircle(cx + (rb * 0.68f * cos(a)).toFloat(), cy + (rb * 0.68f * sin(a)).toFloat(), 6 * d, dot)
         c.drawText("${value / 10}%", cx, cy + 6 * d, valuePaint)
         //подписи концов шкалы
-        val ly = cy + r * 0.92f + 8 * d
+        val ly = cy + r * 0.86f + 4 * d
         c.drawText("MIN", cx - r * 0.62f, ly, label)
         c.drawText("MAX", cx + r * 0.62f, ly, label)
     }
