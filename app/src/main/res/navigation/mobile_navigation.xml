@@ -18,6 +18,10 @@
     </fragment>
 
     <fragment
+        android:id="@+id/equalizerFragment"
+        android:name="com.example.muzpleer.ui.equalizer.EqualizerFragment"
+        android:label="@string/equalizer" />
+    <fragment
         android:id="@+id/settingsFragment"
         android:name="com.example.muzpleer.setting.SettingsFragment"
         android:label="Настройки" />

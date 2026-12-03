@@ -239,6 +239,10 @@ class MainActivity : AppCompatActivity() {
                         navController.navigate(R.id.downloadFragment, null, drawerNavOptions)
                         true
                     }
+                    R.id.nav_equalizer -> {
+                        navController.navigate(R.id.equalizerFragment, null, drawerNavOptions)
+                        true
+                    }
                     R.id.nav_setting -> {
                         Log.d(TAG, "MainActivity onNavigationItemSelected nav_setting")
                         navController.navigate(R.id.settingsFragment, null, drawerNavOptions)
