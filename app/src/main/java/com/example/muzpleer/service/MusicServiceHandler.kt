@@ -54,6 +54,11 @@ class MusicServiceHandler(
             player.shuffleModeEnabled = value
         }
 
+    /** Скорость воспроизведения (1.0 - обычная); высота звука не меняется. Действует на все треки, пока приложение запущено. */
+    var playbackSpeed: Float
+        get() = player.playbackParameters.speed
+        set(value) { player.setPlaybackSpeed(value) }
+
     /** Новый случайный порядок: текущая песня первая, остальные в случайном порядке. */
     private fun applyNewShuffleOrder() {
         val count = player.mediaItemCount

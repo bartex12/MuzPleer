@@ -47,6 +47,7 @@ import com.bumptech.glide.load.engine.DiskCacheStrategy
 import com.bumptech.glide.load.engine.GlideException
 import com.bumptech.glide.request.RequestListener
 import com.example.muzpleer.MainActivity
+import com.example.muzpleer.util.accentColor
 import com.example.muzpleer.R
 import com.example.muzpleer.databinding.FragmentPlayerBinding
 import com.example.muzpleer.model.Song
@@ -76,6 +77,7 @@ class PlayerFragment : Fragment() {
     private lateinit var queueAdapter: QueueAdapter
     private lateinit var queueTouchHelper: ItemTouchHelper
     private val playlistsViewModel: PlaylistsViewModel by activityViewModel()
+    private val favoritesViewModel: com.example.muzpleer.ui.local.viewmodel.FavoritesViewModel by activityViewModel()
     private val appPrefs by lazy { PreferenceHelperImpl(requireActivity().application) }
     private var lyricsJob: kotlinx.coroutines.Job? = null
     private val lyricsRepository: LyricsRepository by inject()
@@ -106,6 +108,7 @@ class PlayerFragment : Fragment() {
         setupQueue()
         setupTopBar()
         setupControls()
+        setupSongIcons()
         observeViewModel()
 
         // Скрыть плеер при открытии фрагмента
@@ -117,6 +120,143 @@ class PlayerFragment : Fragment() {
         // Устанавливаем заголовок
         updateToolbarTitle("Аудиоплеер")
         syncQueueWithPlaylist()
+        if (_binding != null) updateSongIcons()
+    }
+
+    // ---- значки по бокам от исполнителя: эквалайзер, избранное, перемешивание / таймер, скорость, громкость ----
+
+    private fun setupSongIcons() {
+        binding.btnPlayerEqualizer.setImageResource(R.drawable.ic_equalizer_24)
+        binding.btnPlayerEqualizer.setOnClickListener { findNavController().navigate(R.id.equalizerFragment) }
+
+        binding.btnPlayerFavorite.setOnClickListener {
+            viewModel.getCurrentSong()?.let { favoritesViewModel.toggleFavorite(it) }
+        }
+        //значок сердечка следит за списком избранного: меняется и от нажатия здесь, и от других экранов
+        favoritesViewModel.favoriteIds.observe(viewLifecycleOwner) { updateFavoriteIcon() }
+
+        binding.btnPlayerShuffle.setOnClickListener {
+            val shuffle = playerViewModel.setPlaybackMode()
+            updateShuffleIcon()
+            android.widget.Toast.makeText(requireContext(),
+                if (shuffle) "Случайный порядок включен" else "Прямой порядок включен",
+                android.widget.Toast.LENGTH_SHORT).show()
+        }
+
+        binding.btnPlayerTimer.setImageResource(R.drawable.ic_timer_24)
+        binding.btnPlayerTimer.setOnClickListener {
+            com.example.muzpleer.setting.SleepTimerDialog.show(this)
+        }
+        //пока таймер идёт, значок окрашен акцентом
+        com.example.muzpleer.util.SleepTimer.remaining.observe(viewLifecycleOwner) { updateTimerIcon() }
+
+        binding.btnPlayerSpeed.setOnClickListener { showSpeedDialog() }
+
+        binding.btnPlayerVolume.setOnClickListener {
+            //системная панель громкости (в ней же режим «Не беспокоить» и отключение звука)
+            val am = requireContext().getSystemService(android.content.Context.AUDIO_SERVICE) as android.media.AudioManager
+            am.adjustStreamVolume(android.media.AudioManager.STREAM_MUSIC,
+                android.media.AudioManager.ADJUST_SAME, android.media.AudioManager.FLAG_SHOW_UI)
+            binding.btnPlayerVolume.postDelayed({ if (_binding != null) updateVolumeIcon() }, 600)
+        }
+        updateSongIcons()
+    }
+
+    private fun updateSongIcons() {
+        updateFavoriteIcon()
+        updateShuffleIcon()
+        updateTimerIcon()
+        updateSpeedIcon()
+        updateVolumeIcon()
+    }
+
+    private fun tint(view: android.widget.ImageView, active: Boolean) {
+        val color = if (active) requireContext().accentColor()
+        else androidx.core.content.ContextCompat.getColor(requireContext(), R.color.white)
+        view.imageTintList = android.content.res.ColorStateList.valueOf(color)
+    }
+
+    private fun updateFavoriteIcon() {
+        val b = _binding ?: return
+        val id = viewModel.getCurrentSong()?.id
+        val fav = id != null && favoritesViewModel.favoriteIds.value?.contains(id) == true
+        b.btnPlayerFavorite.setImageResource(if (fav) R.drawable.baseline_favorite_24 else R.drawable.baseline_favorite_border_24)
+        tint(b.btnPlayerFavorite, fav)
+    }
+
+    private fun updateShuffleIcon() {
+        val b = _binding ?: return
+        val shuffle = playerViewModel.isShuffleMode()
+        b.btnPlayerShuffle.setImageResource(if (shuffle) R.drawable.baseline_shuffle_24 else R.drawable.icons8_data_white_24)
+        tint(b.btnPlayerShuffle, shuffle)
+    }
+
+    private fun updateTimerIcon() {
+        val b = _binding ?: return
+        tint(b.btnPlayerTimer, com.example.muzpleer.util.SleepTimer.isActive())
+    }
+
+    private fun updateVolumeIcon() {
+        val b = _binding ?: return
+        val am = requireContext().getSystemService(android.content.Context.AUDIO_SERVICE) as android.media.AudioManager
+        val v = am.getStreamVolume(android.media.AudioManager.STREAM_MUSIC)
+        val max = am.getStreamMaxVolume(android.media.AudioManager.STREAM_MUSIC).coerceAtLeast(1)
+        b.btnPlayerVolume.setImageResource(when {
+            v == 0 -> R.drawable.ic_volume_off_24
+            v * 3 <= max -> R.drawable.ic_volume_down_24
+            else -> R.drawable.ic_volume_up_24
+        })
+        tint(b.btnPlayerVolume, v == 0)
+    }
+
+    //1,0 - обычная скорость: значок скорости; иначе вместо значка выбранное число акцентом
+    private fun updateSpeedIcon() {
+        val b = _binding ?: return
+        val speed = playerViewModel.playbackSpeed()
+        val normal = kotlin.math.abs(speed - 1f) < 0.01f
+        b.ivPlayerSpeed.visibility = if (normal) View.VISIBLE else View.GONE
+        b.tvPlayerSpeed.visibility = if (normal) View.GONE else View.VISIBLE
+        b.tvPlayerSpeed.text = formatSpeed(speed) + "×"
+        b.tvPlayerSpeed.setTextColor(requireContext().accentColor())
+    }
+
+    private fun formatSpeed(v: Float): String {
+        var s = String.format(java.util.Locale.US, "%.2f", v).trimEnd('0')
+        if (s.endsWith(".")) s += "0"
+        return s.replace('.', ',')
+    }
+
+    //выбор скорости от 0,7 до 1,5 с шагом 0,05
+    private fun showSpeedDialog() {
+        val ctx = requireContext()
+        val view = LayoutInflater.from(ctx).inflate(R.layout.dialog_playback_speed, null)
+        val speeds = (0..16).map { Math.round((0.7f + it * 0.05f) * 100) / 100f }
+        val current = speeds.indexOfFirst { kotlin.math.abs(it - playerViewModel.playbackSpeed()) < 0.01f }
+        val accent = ctx.accentColor()
+        val dialog = androidx.appcompat.app.AlertDialog.Builder(ctx).setView(view).create()
+        dialog.window?.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(android.graphics.Color.TRANSPARENT))
+        val lv = view.findViewById<android.widget.ListView>(R.id.lvSpeeds)
+        lv.adapter = object : android.widget.ArrayAdapter<Float>(ctx, 0, speeds) {
+            override fun getView(position: Int, convertView: View?, parent: ViewGroup): View {
+                val tv = (convertView as? TextView) ?: TextView(ctx).apply {
+                    textSize = 17f
+                    gravity = Gravity.CENTER
+                    setPadding(0, (12 * resources.displayMetrics.density).toInt(), 0, (12 * resources.displayMetrics.density).toInt())
+                }
+                val v = speeds[position]
+                tv.text = if (kotlin.math.abs(v - 1f) < 0.01f) "1,0 (" + getString(R.string.speed_normal) + ")" else formatSpeed(v)
+                tv.setTextColor(if (position == current) accent else android.graphics.Color.WHITE)
+                tv.setTypeface(null, if (position == current) android.graphics.Typeface.BOLD else android.graphics.Typeface.NORMAL)
+                return tv
+            }
+        }
+        lv.setOnItemClickListener { _, _, position, _ ->
+            playerViewModel.setPlaybackSpeed(speeds[position])
+            updateSpeedIcon()
+            dialog.dismiss()
+        }
+        dialog.show()
+        if (current > 2) lv.setSelection(current - 2)
     }
 
     private fun updateToolbarTitle(title: String) {
@@ -201,10 +341,6 @@ class PlayerFragment : Fragment() {
         popupView.findViewById<TextView>(R.id.itemPlayerShare).setOnClickListener {
             popup.dismiss()
             viewModel.getCurrentSong()?.let { shareSong(context, it) }
-        }
-        popupView.findViewById<TextView>(R.id.itemPlayerEqualizer).setOnClickListener {
-            popup.dismiss()
-            findNavController().navigate(R.id.equalizerFragment)
         }
         itemRound.setOnClickListener { setArtworkRound(true); popup.dismiss() }
         itemSquare.setOnClickListener { setArtworkRound(false); popup.dismiss() }
@@ -573,6 +709,9 @@ class PlayerFragment : Fragment() {
 
             binding.tvTitle.text = currentSong?.title
             binding.tvArtist.text =currentSong?.artist
+            //сменился трек: сердечко и режим перемешивания относятся к новому
+            updateFavoriteIcon()
+            updateShuffleIcon()
             refreshQueueLabel()
 
             //находим индекс трека в плейлисте
