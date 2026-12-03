@@ -259,16 +259,14 @@ class MainActivity : AppCompatActivity() {
                     }
                     R.id.nav_share -> {
                         Log.d(TAG, "MainActivity onNavigationItemSelected nav_share")
-                        //поделиться - передаём ссылку на приложение в маркете
+                        //поделиться - передаём ссылку на приложение в RuStore
                         shareApp()
-                        toast(getString(R.string.stub))
                         true
                     }
                     R.id.nav_rate -> {
                         Log.d(TAG, "MainActivity onNavigationItemSelected nav_send")
-                        //оценить приложение - попадаем на страницу приложения в маркете
+                        //оценить приложение - открываем страницу приложения в RuStore
                         rateApp()
-                        toast(getString(R.string.stub))
                         true
                     }
                     else -> false
@@ -751,40 +749,35 @@ class MainActivity : AppCompatActivity() {
         const val TAG = "33333"
     }
 
+    //страница приложения в RuStore (идентификатор приложения совпадает с адресом в каталоге)
+    private fun rustoreUrl() = "https://www.rustore.ru/catalog/app/$packageName"
+
     private fun shareApp() {
         try {
             val shareIntent = Intent(Intent.ACTION_SEND).apply {
                 type = "text/plain"
                 putExtra(Intent.EXTRA_SUBJECT, getString(R.string.app_name))
                 putExtra(Intent.EXTRA_TEXT,
-                    "Скачайте крутой музыкальный плеер: https://play.google.com/store/apps/details?id=${packageName}")
+                    "Скачайте музыкальный плеер «${getString(R.string.app_name)}» в RuStore: ${rustoreUrl()}")
             }
             startActivity(Intent.createChooser(shareIntent, "Поделиться приложением"))
-
         } catch (e: Exception) {
             Toast.makeText(this, "Не удалось поделиться приложением", Toast.LENGTH_SHORT).show()
-            Log.e(TAG, "Ошибка при分享приложения: ${e.message}")
+            Log.e(TAG, "Ошибка при отправке ссылки на приложение: ${e.message}")
         }
     }
 
     private fun rateApp() {
+        val uri = rustoreUrl().toUri()
         try {
-            val intent = Intent(Intent.ACTION_VIEW).apply {
-                data ="market://details?id=$packageName".toUri()
-                setPackage("com.android.vending") // Направляем в Google Play
-            }
-
-            startActivity(intent)
-
+            //сначала пробуем открыть страницу в приложении RuStore
+            startActivity(Intent(Intent.ACTION_VIEW, uri).apply { setPackage("ru.vk.store") })
         } catch (e: ActivityNotFoundException) {
-            // Если Google Play не установлен, открываем в браузере
+            //RuStore не установлен или не принял ссылку - открываем страницу в браузере
             try {
-                val intent = Intent(Intent.ACTION_VIEW).apply {
-                    data ="https://play.google.com/store/apps/details?id=$packageName".toUri()
-                }
-                startActivity(intent)
-            } catch (e: Exception) {
-                Toast.makeText(this, "Не удалось открыть страницу оценки", Toast.LENGTH_SHORT).show()
+                startActivity(Intent(Intent.ACTION_VIEW, uri))
+            } catch (e2: Exception) {
+                Toast.makeText(this, "Не удалось открыть страницу приложения", Toast.LENGTH_SHORT).show()
             }
         } catch (e: Exception) {
             Toast.makeText(this, "Ошибка при открытии магазина", Toast.LENGTH_SHORT).show()
