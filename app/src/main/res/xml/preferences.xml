@@ -2,13 +2,6 @@
 <PreferenceScreen xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto">
 
-    <Preference
-        android:key="pref_theme"
-        android:layout="@layout/preference_item_white"
-        android:title="@string/change_theme"
-        android:summary="@string/pref_theme_summary"
-        app:icon="@drawable/ic_palette_24" />
-
     <CheckBoxPreference
         android:key="cbScreen"
         android:layout="@layout/preference_item_white"

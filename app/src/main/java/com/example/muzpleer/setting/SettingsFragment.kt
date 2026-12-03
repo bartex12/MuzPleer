@@ -11,9 +11,6 @@ class SettingsFragment : PreferenceFragmentCompat() {
     override fun onCreatePreferences(savedInstanceState: Bundle?, rootKey: String?) {
         setPreferencesFromResource(R.xml.preferences, rootKey)
         //пункты, перенесённые из бокового меню: открывают свои экраны (заголовок тулбара ставит MainActivity)
-        findPreference<androidx.preference.Preference>("pref_theme")?.setOnPreferenceClickListener {
-            findNavController().navigate(R.id.themeFragment); true
-        }
         findPreference<androidx.preference.Preference>("pref_splash_image")?.setOnPreferenceClickListener {
             findNavController().navigate(R.id.splashImageFragment); true
         }
