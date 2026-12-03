@@ -136,8 +136,11 @@ class PlayerFragment : Fragment() {
         favoritesViewModel.favoriteIds.observe(viewLifecycleOwner) { updateFavoriteIcon() }
 
         binding.btnPlayerShuffle.setOnClickListener {
-            playerViewModel.setPlaybackMode()
+            val shuffle = playerViewModel.setPlaybackMode()
             updateShuffleIcon()
+            android.widget.Toast.makeText(requireContext(),
+                if (shuffle) "Случайный порядок включен" else "Прямой порядок включен",
+                android.widget.Toast.LENGTH_SHORT).show()
         }
 
         binding.btnPlayerTimer.setImageResource(R.drawable.ic_timer_24)
