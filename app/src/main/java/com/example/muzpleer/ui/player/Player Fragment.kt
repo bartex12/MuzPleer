@@ -201,6 +201,10 @@ class PlayerFragment : Fragment() {
             popup.dismiss()
             viewModel.getCurrentSong()?.let { shareSong(context, it) }
         }
+        popupView.findViewById<TextView>(R.id.itemPlayerEqualizer).setOnClickListener {
+            popup.dismiss()
+            findNavController().navigate(R.id.equalizerFragment)
+        }
         itemRound.setOnClickListener { setArtworkRound(true); popup.dismiss() }
         itemSquare.setOnClickListener { setArtworkRound(false); popup.dismiss() }
 

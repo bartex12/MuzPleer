@@ -26,6 +26,8 @@ val appModule = module {
     single<IPreferenceHelper> { PreferenceHelperImpl(get()) }
     single<UserMessenger> { ToastMessenger(androidContext()) }
     single { provideExoPlayer(get()) }
+    //создаётся сразу при запуске, чтобы сохранённые настройки эквалайзера действовали с первого трека
+    single(createdAtStart = true) { com.example.muzpleer.audio.EqualizerManager(androidContext(), get()) }
     //один на всё приложение: музыка играет и после закрытия экрана, поэтому состояние плеера не привязано к Activity
     single {
         MusicServiceHandler(
