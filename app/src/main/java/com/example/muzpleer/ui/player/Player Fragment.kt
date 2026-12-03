@@ -97,7 +97,8 @@ class PlayerFragment : Fragment() {
         super.onViewCreated(view, savedInstanceState)
 
         // Сохраняем текущий заголовок перед сменой
-        previousTitle = (requireActivity() as? MainActivity)?.getCurrentTitle() ?: "Музыка на ладони"
+        //при возврате с другого экрана (эквалайзер, замена обложки) вид пересоздаётся: заголовок, с которого пришли, не затираем
+        if (previousTitle.isEmpty()) previousTitle = (requireActivity() as? MainActivity)?.getCurrentTitle() ?: "Музыка на ладони"
         Log.d(TAG, "=== === PlayerFragment onViewCreated previousTitle = $previousTitle")
 
         page = savedInstanceState?.getInt(STATE_PAGE) ?: PAGE_SONG
