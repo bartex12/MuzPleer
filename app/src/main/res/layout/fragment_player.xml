@@ -170,19 +170,105 @@
         android:id="@+id/tv_artist"
         android:layout_width="0dp"
         android:layout_height="wrap_content"
-        android:layout_marginStart="24dp"
+        android:layout_marginStart="4dp"
         android:layout_marginTop="16dp"
-        android:layout_marginEnd="24dp"
+        android:layout_marginEnd="4dp"
         android:ellipsize="end"
         android:maxLines="1"
         android:text="ABBA"
         android:textAlignment="center"
         android:textAppearance="@style/TextAppearance.AppCompat.Subhead"
         android:textColor="@color/white"
-        app:layout_constraintEnd_toEndOf="parent"
-        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintEnd_toStartOf="@id/iconsRight"
+        app:layout_constraintStart_toEndOf="@id/iconsLeft"
         app:layout_constraintBottom_toBottomOf="parent"
         app:layout_constraintTop_toBottomOf="@id/tv_title" />
+
+    <!-- Значки слева от исполнителя: эквалайзер, избранное, перемешивание -->
+    <LinearLayout
+        android:id="@+id/iconsLeft"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="8dp"
+        android:orientation="horizontal"
+        app:layout_constraintBottom_toBottomOf="@id/tv_artist"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toTopOf="@id/tv_artist">
+
+        <ImageView
+            android:id="@+id/btnPlayerEqualizer"
+            android:layout_width="38dp"
+            android:layout_height="38dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:contentDescription="Эквалайзер"
+            android:padding="8dp" />
+        <ImageView
+            android:id="@+id/btnPlayerFavorite"
+            android:layout_width="38dp"
+            android:layout_height="38dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:contentDescription="Избранное"
+            android:padding="8dp" />
+        <ImageView
+            android:id="@+id/btnPlayerShuffle"
+            android:layout_width="38dp"
+            android:layout_height="38dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:contentDescription="Перемешивание"
+            android:padding="8dp" />
+    </LinearLayout>
+
+    <!-- Значки справа: таймер, скорость, громкость -->
+    <LinearLayout
+        android:id="@+id/iconsRight"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginEnd="8dp"
+        android:orientation="horizontal"
+        app:layout_constraintBottom_toBottomOf="@id/tv_artist"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintTop_toTopOf="@id/tv_artist">
+
+        <ImageView
+            android:id="@+id/btnPlayerTimer"
+            android:layout_width="38dp"
+            android:layout_height="38dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:contentDescription="Таймер остановки"
+            android:padding="8dp" />
+        <FrameLayout
+            android:id="@+id/btnPlayerSpeed"
+            android:layout_width="38dp"
+            android:layout_height="38dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:contentDescription="Скорость воспроизведения">
+
+            <ImageView
+                android:id="@+id/ivPlayerSpeed"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:padding="8dp"
+                android:src="@drawable/ic_speed_24" />
+
+            <!-- Вместо значка показывается выбранная скорость, если она не 1,0 -->
+            <TextView
+                android:id="@+id/tvPlayerSpeed"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_gravity="center"
+                android:textSize="11sp"
+                android:textStyle="bold"
+                android:visibility="gone" />
+        </FrameLayout>
+        <ImageView
+            android:id="@+id/btnPlayerVolume"
+            android:layout_width="38dp"
+            android:layout_height="38dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:contentDescription="Громкость"
+            android:padding="8dp" />
+    </LinearLayout>
+
 
 
         </androidx.constraintlayout.widget.ConstraintLayout>
