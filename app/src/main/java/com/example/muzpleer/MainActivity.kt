@@ -198,7 +198,6 @@ class MainActivity : AppCompatActivity() {
                 R.id.favoritesFragment -> R.string.favorites
                 R.id.downloadFragment -> R.string.download_track
                 R.id.settingsFragment -> R.string.settings
-                R.id.equalizerFragment -> R.string.equalizer
                 R.id.helpFragment -> R.string.help
                 R.id.themeFragment -> R.string.change_theme
                 R.id.backgroundFragment -> R.string.change_background

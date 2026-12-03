@@ -10,6 +10,7 @@ import android.view.ViewGroup
 import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.fragment.app.Fragment
+import com.example.muzpleer.MainActivity
 import com.example.muzpleer.R
 import com.example.muzpleer.audio.EqualizerManager
 import com.example.muzpleer.databinding.FragmentEqualizerBinding
@@ -30,6 +31,8 @@ class EqualizerFragment : Fragment() {
     private val sliders = mutableListOf<VerticalSliderView>()
     private val dbLabels = mutableListOf<TextView>()
     private val presetChips = mutableListOf<Chip>() // первый элемент - «Свой»
+    //заголовок экрана, с которого пришли (список, плеер...): вернём его при уходе
+    private var previousTitle = ""
 
     override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?): View {
         _binding = FragmentEqualizerBinding.inflate(inflater, container, false)
@@ -38,6 +41,7 @@ class EqualizerFragment : Fragment() {
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
+        if (previousTitle.isEmpty()) previousTitle = (activity as? MainActivity)?.getCurrentTitle() ?: ""
         if (!eq.available) {
             binding.eqContent.visibility = View.GONE
             binding.tvUnavailable.visibility = View.VISIBLE
@@ -183,7 +187,19 @@ class EqualizerFragment : Fragment() {
         else -> name
     }
 
+    override fun onResume() {
+        super.onResume()
+        showTitle()
+        //экран, с которого пришли (например, список плейлиста), может поставить свой заголовок позже
+        view?.post { if (_binding != null) showTitle() }
+    }
+
+    private fun showTitle() {
+        (activity as? MainActivity)?.updateToolbarTitle(getString(R.string.equalizer))
+    }
+
     override fun onDestroyView() {
+        if (previousTitle.isNotEmpty()) (activity as? MainActivity)?.updateToolbarTitle(previousTitle)
         sliders.clear(); dbLabels.clear(); presetChips.clear()
         _binding = null
         super.onDestroyView()
