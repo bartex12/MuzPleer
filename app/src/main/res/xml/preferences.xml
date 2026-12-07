@@ -30,7 +30,7 @@
         android:widgetLayout="@layout/preference_widget_checkbox_white"
         android:title="@string/pref_show_strip_title"
         android:summary="@string/pref_show_strip_summary"
-        app:defaultValue="false"
+        app:defaultValue="true"
         app:icon="@drawable/ic_visibility_24" />
 
     <CheckBoxPreference
