@@ -15,6 +15,9 @@ object ThemeManager {
     private const val PREFS = "theme_prefs"
     private const val KEY_ACCENT = "accent_index"
     private const val KEY_PANEL = "panel_index"
+    //по умолчанию: жёлтый акцент (второй в ряду) и коричневые панели (восьмая пара)
+    private const val DEFAULT_ACCENT = 1
+    private const val DEFAULT_PANEL = 7
 
     val accentColorRes = intArrayOf(
         R.color.accent_1, R.color.accent_2, R.color.accent_3, R.color.accent_4,
@@ -39,7 +42,7 @@ object ThemeManager {
 
     fun getPanelIndex(context: Context): Int {
         val index = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-            .getInt(KEY_PANEL, 0)
+            .getInt(KEY_PANEL, DEFAULT_PANEL)
         return index.coerceIn(0, panelOverlays.size - 1)
     }
 
@@ -50,7 +53,7 @@ object ThemeManager {
 
     fun getAccentIndex(context: Context): Int {
         val index = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-            .getInt(KEY_ACCENT, 0)
+            .getInt(KEY_ACCENT, DEFAULT_ACCENT)
         return index.coerceIn(0, accentOverlays.size - 1)
     }
 

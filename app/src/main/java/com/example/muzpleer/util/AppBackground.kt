@@ -32,7 +32,7 @@ object AppBackground {
     const val TYPE_SOLID = 1
     const val TYPE_GRADIENT = 2
     const val TYPE_PHOTO = 3
-    const val MAX_PHOTOS = 3
+    const val MAX_PHOTOS = 5
 
     private const val PREFS = "theme_prefs"
     private const val PHOTO_PREFIX = "bg_photo_"
@@ -66,8 +66,30 @@ object AppBackground {
         intArrayOf(0xFF000000.toInt(), 0xFF434343.toInt())
     )
 
+    /**
+     * Первый запуск (фон ещё ни разу не выбирали): фоном становится картинка zakat из ресурсов.
+     * Она копируется в память приложения и дальше живёт как обычное своё фото в ряду «Ваши фото».
+     */
+    private fun seedDefaultPhoto(context: Context, p: android.content.SharedPreferences) {
+        if (p.contains("bg_type") || p.contains("bg_photos") || p.contains("bg_photo")) return
+        try {
+            val file = File(context.filesDir, "${PHOTO_PREFIX}zakat.jpg")
+            context.resources.openRawResource(R.drawable.zakat).use { input ->
+                file.outputStream().use { input.copyTo(it) }
+            }
+            p.edit()
+                .putInt("bg_type", TYPE_PHOTO)
+                .putString("bg_photo", file.absolutePath)
+                .putString("bg_photos", file.absolutePath)
+                .apply()
+        } catch (e: Exception) {
+            //не вышло - остаётся стандартный фон
+        }
+    }
+
     fun load(context: Context): BgSpec {
         val p = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        seedDefaultPhoto(context.applicationContext, p)
         val photos = (p.getString("bg_photos", null)?.split("|")?.filter { it.isNotEmpty() } ?: emptyList())
             .toMutableList()
         //раньше хранилось одно фото в ключе bg_photo
