@@ -61,7 +61,7 @@
             android:name=".ImportActivity"
             android:excludeFromRecents="true"
             android:exported="true"
-            android:label="MuzPleer"
+            android:label="@string/app_name"
             android:theme="@style/Theme.MuzPleer.Import">
             <intent-filter>
                 <action android:name="android.intent.action.SEND" />
