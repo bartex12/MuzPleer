@@ -28,7 +28,6 @@ import androidx.core.graphics.drawable.toDrawable
 import androidx.preference.PreferenceManager
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.lifecycleScope
-import com.example.muzpleer.util.LyricsReader
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -48,6 +47,7 @@ import com.bumptech.glide.load.engine.DiskCacheStrategy
 import com.bumptech.glide.load.engine.GlideException
 import com.bumptech.glide.request.RequestListener
 import com.example.muzpleer.MainActivity
+import com.example.muzpleer.util.accentColor
 import com.example.muzpleer.R
 import com.example.muzpleer.databinding.FragmentPlayerBinding
 import com.example.muzpleer.model.Song
@@ -56,6 +56,8 @@ import com.example.muzpleer.util.isContentProviderUri
 import com.example.muzpleer.util.isContentProviderUriPicker
 import com.google.android.material.snackbar.Snackbar
 import org.koin.androidx.viewmodel.ext.android.activityViewModel
+import org.koin.android.ext.android.inject
+import com.example.muzpleer.repository.LyricsRepository
 import java.io.File
 
 class PlayerFragment : Fragment() {
@@ -75,8 +77,14 @@ class PlayerFragment : Fragment() {
     private lateinit var queueAdapter: QueueAdapter
     private lateinit var queueTouchHelper: ItemTouchHelper
     private val playlistsViewModel: PlaylistsViewModel by activityViewModel()
+    private val favoritesViewModel: com.example.muzpleer.ui.local.viewmodel.FavoritesViewModel by activityViewModel()
     private val appPrefs by lazy { PreferenceHelperImpl(requireActivity().application) }
     private var lyricsJob: kotlinx.coroutines.Job? = null
+    private val lyricsRepository: LyricsRepository by inject()
+    private var lyricsSong: Song? = null      // песня, чей текст показан
+    private var lyricsText: String? = null    // показанный текст (null - текста нет)
+    private var lyricsCustom = false          // текст исправлен в приложении, а не взят из файла
+    private var lyricsEditing = false
 
     override fun onCreateView(
         inflater: LayoutInflater,
@@ -91,7 +99,8 @@ class PlayerFragment : Fragment() {
         super.onViewCreated(view, savedInstanceState)
 
         // Сохраняем текущий заголовок перед сменой
-        previousTitle = (requireActivity() as? MainActivity)?.getCurrentTitle() ?: "Музыка на ладони"
+        //при возврате с другого экрана (эквалайзер, замена обложки) вид пересоздаётся: заголовок, с которого пришли, не затираем
+        if (previousTitle.isEmpty()) previousTitle = (requireActivity() as? MainActivity)?.getCurrentTitle() ?: "Музыка на ладони"
         Log.d(TAG, "=== === PlayerFragment onViewCreated previousTitle = $previousTitle")
 
         page = savedInstanceState?.getInt(STATE_PAGE) ?: PAGE_SONG
@@ -99,6 +108,7 @@ class PlayerFragment : Fragment() {
         setupQueue()
         setupTopBar()
         setupControls()
+        setupSongIcons()
         observeViewModel()
 
         // Скрыть плеер при открытии фрагмента
@@ -110,6 +120,143 @@ class PlayerFragment : Fragment() {
         // Устанавливаем заголовок
         updateToolbarTitle("Аудиоплеер")
         syncQueueWithPlaylist()
+        if (_binding != null) updateSongIcons()
+    }
+
+    // ---- значки по бокам от исполнителя: эквалайзер, избранное, перемешивание / таймер, скорость, громкость ----
+
+    private fun setupSongIcons() {
+        binding.btnPlayerEqualizer.setImageResource(R.drawable.ic_equalizer_24)
+        binding.btnPlayerEqualizer.setOnClickListener { findNavController().navigate(R.id.equalizerFragment) }
+
+        binding.btnPlayerFavorite.setOnClickListener {
+            viewModel.getCurrentSong()?.let { favoritesViewModel.toggleFavorite(it) }
+        }
+        //значок сердечка следит за списком избранного: меняется и от нажатия здесь, и от других экранов
+        favoritesViewModel.favoriteIds.observe(viewLifecycleOwner) { updateFavoriteIcon() }
+
+        binding.btnPlayerShuffle.setOnClickListener {
+            val shuffle = playerViewModel.setPlaybackMode()
+            updateShuffleIcon()
+            android.widget.Toast.makeText(requireContext(),
+                if (shuffle) "Случайный порядок включен" else "Прямой порядок включен",
+                android.widget.Toast.LENGTH_SHORT).show()
+        }
+
+        binding.btnPlayerTimer.setImageResource(R.drawable.ic_timer_24)
+        binding.btnPlayerTimer.setOnClickListener {
+            com.example.muzpleer.setting.SleepTimerDialog.show(this)
+        }
+        //пока таймер идёт, значок окрашен акцентом
+        com.example.muzpleer.util.SleepTimer.remaining.observe(viewLifecycleOwner) { updateTimerIcon() }
+
+        binding.btnPlayerSpeed.setOnClickListener { showSpeedDialog() }
+
+        binding.btnPlayerVolume.setOnClickListener {
+            //системная панель громкости (в ней же режим «Не беспокоить» и отключение звука)
+            val am = requireContext().getSystemService(android.content.Context.AUDIO_SERVICE) as android.media.AudioManager
+            am.adjustStreamVolume(android.media.AudioManager.STREAM_MUSIC,
+                android.media.AudioManager.ADJUST_SAME, android.media.AudioManager.FLAG_SHOW_UI)
+            binding.btnPlayerVolume.postDelayed({ if (_binding != null) updateVolumeIcon() }, 600)
+        }
+        updateSongIcons()
+    }
+
+    private fun updateSongIcons() {
+        updateFavoriteIcon()
+        updateShuffleIcon()
+        updateTimerIcon()
+        updateSpeedIcon()
+        updateVolumeIcon()
+    }
+
+    private fun tint(view: android.widget.ImageView, active: Boolean) {
+        val color = if (active) requireContext().accentColor()
+        else androidx.core.content.ContextCompat.getColor(requireContext(), R.color.white)
+        view.imageTintList = android.content.res.ColorStateList.valueOf(color)
+    }
+
+    private fun updateFavoriteIcon() {
+        val b = _binding ?: return
+        val id = viewModel.getCurrentSong()?.id
+        val fav = id != null && favoritesViewModel.favoriteIds.value?.contains(id) == true
+        b.btnPlayerFavorite.setImageResource(if (fav) R.drawable.baseline_favorite_24 else R.drawable.baseline_favorite_border_24)
+        tint(b.btnPlayerFavorite, fav)
+    }
+
+    private fun updateShuffleIcon() {
+        val b = _binding ?: return
+        val shuffle = playerViewModel.isShuffleMode()
+        b.btnPlayerShuffle.setImageResource(if (shuffle) R.drawable.baseline_shuffle_24 else R.drawable.icons8_data_white_24)
+        tint(b.btnPlayerShuffle, shuffle)
+    }
+
+    private fun updateTimerIcon() {
+        val b = _binding ?: return
+        tint(b.btnPlayerTimer, com.example.muzpleer.util.SleepTimer.isActive())
+    }
+
+    private fun updateVolumeIcon() {
+        val b = _binding ?: return
+        val am = requireContext().getSystemService(android.content.Context.AUDIO_SERVICE) as android.media.AudioManager
+        val v = am.getStreamVolume(android.media.AudioManager.STREAM_MUSIC)
+        val max = am.getStreamMaxVolume(android.media.AudioManager.STREAM_MUSIC).coerceAtLeast(1)
+        b.btnPlayerVolume.setImageResource(when {
+            v == 0 -> R.drawable.ic_volume_off_24
+            v * 3 <= max -> R.drawable.ic_volume_down_24
+            else -> R.drawable.ic_volume_up_24
+        })
+        tint(b.btnPlayerVolume, v == 0)
+    }
+
+    //1,0 - обычная скорость: значок скорости; иначе вместо значка выбранное число акцентом
+    private fun updateSpeedIcon() {
+        val b = _binding ?: return
+        val speed = playerViewModel.playbackSpeed()
+        val normal = kotlin.math.abs(speed - 1f) < 0.01f
+        b.ivPlayerSpeed.visibility = if (normal) View.VISIBLE else View.GONE
+        b.tvPlayerSpeed.visibility = if (normal) View.GONE else View.VISIBLE
+        b.tvPlayerSpeed.text = formatSpeed(speed) + "×"
+        b.tvPlayerSpeed.setTextColor(requireContext().accentColor())
+    }
+
+    private fun formatSpeed(v: Float): String {
+        var s = String.format(java.util.Locale.US, "%.2f", v).trimEnd('0')
+        if (s.endsWith(".")) s += "0"
+        return s.replace('.', ',')
+    }
+
+    //выбор скорости от 0,7 до 1,5 с шагом 0,05
+    private fun showSpeedDialog() {
+        val ctx = requireContext()
+        val view = LayoutInflater.from(ctx).inflate(R.layout.dialog_playback_speed, null)
+        val speeds = (0..16).map { Math.round((0.7f + it * 0.05f) * 100) / 100f }
+        val current = speeds.indexOfFirst { kotlin.math.abs(it - playerViewModel.playbackSpeed()) < 0.01f }
+        val accent = ctx.accentColor()
+        val dialog = androidx.appcompat.app.AlertDialog.Builder(ctx).setView(view).create()
+        dialog.window?.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(android.graphics.Color.TRANSPARENT))
+        val lv = view.findViewById<android.widget.ListView>(R.id.lvSpeeds)
+        lv.adapter = object : android.widget.ArrayAdapter<Float>(ctx, 0, speeds) {
+            override fun getView(position: Int, convertView: View?, parent: ViewGroup): View {
+                val tv = (convertView as? TextView) ?: TextView(ctx).apply {
+                    textSize = 17f
+                    gravity = Gravity.CENTER
+                    setPadding(0, (12 * resources.displayMetrics.density).toInt(), 0, (12 * resources.displayMetrics.density).toInt())
+                }
+                val v = speeds[position]
+                tv.text = if (kotlin.math.abs(v - 1f) < 0.01f) "1,0 (" + getString(R.string.speed_normal) + ")" else formatSpeed(v)
+                tv.setTextColor(if (position == current) accent else android.graphics.Color.WHITE)
+                tv.setTypeface(null, if (position == current) android.graphics.Typeface.BOLD else android.graphics.Typeface.NORMAL)
+                return tv
+            }
+        }
+        lv.setOnItemClickListener { _, _, position, _ ->
+            playerViewModel.setPlaybackSpeed(speeds[position])
+            updateSpeedIcon()
+            dialog.dismiss()
+        }
+        dialog.show()
+        if (current > 2) lv.setSelection(current - 2)
     }
 
     private fun updateToolbarTitle(title: String) {
@@ -127,6 +274,10 @@ class PlayerFragment : Fragment() {
         binding.tabSong.setOnClickListener { showPage(PAGE_SONG) }
         binding.tabLyrics.setOnClickListener { showPage(PAGE_LYRICS) }
         binding.btnLyricsFont.setOnClickListener { showFontSizeDialog() }
+        binding.btnLyricsShare.setOnClickListener { shareLyrics() }
+        binding.btnLyricsEdit.setOnClickListener { onLyricsEditClick() }
+        binding.btnLyricsCancel.setOnClickListener { setLyricsEditing(false) }
+        binding.btnLyricsSave.setOnClickListener { saveLyrics() }
         binding.tvLyrics.textSize = FONT_SIZES_SP[fontSizeIndex()]
         binding.btnPlayerMenu.setOnClickListener { showPlayerMenu() }
         applyArtworkShape()
@@ -272,8 +423,15 @@ class PlayerFragment : Fragment() {
     private fun setupQueue() {
         queueAdapter = QueueAdapter(
             onClick = { index -> playerViewModel.playQueueTrack(index) },
-            onMoved = { from, to -> playerViewModel.moveQueueTrack(from, to) },
-            onDropped = { songs -> saveQueueOrder(songs) }
+            onMoved = { from, to ->
+                playerViewModel.moveQueueTrack(from, to)
+                //подпись под иконкой обновляем сразу: номер играющей песни уже сдвинут в списке
+                refreshQueueLabel(queueAdapter.currentIndex)
+            },
+            onDropped = { songs ->
+                saveQueueOrder(songs)
+                refreshQueueLabel(queueAdapter.currentIndex)
+            }
         )
         queueTouchHelper = ItemTouchHelper(ItemTouchHelperCallback(queueAdapter))
         queueAdapter.touchHelper = queueTouchHelper
@@ -288,9 +446,9 @@ class PlayerFragment : Fragment() {
     }
 
     //подпись вкладки «очередь»: номер играющей песни из общего числа
-    private fun refreshQueueLabel() {
+    private fun refreshQueueLabel(index: Int = playerViewModel.currentQueueIndex()) {
         val queue = playerViewModel.queue()
-        binding.tvQueueLabel.text = "#${playerViewModel.currentQueueIndex() + 1}/${queue.size}"
+        binding.tvQueueLabel.text = "#${index + 1}/${queue.size}"
     }
 
     //Новый порядок очереди: если играет плейлист, запоминаем порядок и в самом плейлисте
@@ -318,15 +476,16 @@ class PlayerFragment : Fragment() {
 
     //Переключение страниц «Очередь» / «Песня» / «Текст песни» и подсветка выбранной вкладки
     private fun showPage(newPage: Int) {
+        if (newPage != PAGE_LYRICS && lyricsEditing) setLyricsEditing(false)
         page = newPage
         backToSongCallback.isEnabled = page != PAGE_SONG
-        binding.rvQueue.visibility = if (page == PAGE_QUEUE) View.VISIBLE else View.GONE
+        binding.pageQueue.visibility = if (page == PAGE_QUEUE) View.VISIBLE else View.GONE
         binding.pageSong.visibility = if (page == PAGE_SONG) View.VISIBLE else View.GONE
         binding.pageLyrics.visibility = if (page == PAGE_LYRICS) View.VISIBLE else View.GONE
         styleTab(binding.tvQueueLabel, binding.tabQueueIcon, page == PAGE_QUEUE)
         styleTab(binding.tvSongLabel, binding.tabSongIcon, page == PAGE_SONG)
         styleTab(binding.tvLyricsLabel, binding.tabLyricsIcon, page == PAGE_LYRICS)
-        if (page == PAGE_QUEUE) refreshQueue()
+        if (page == PAGE_QUEUE) refreshQueue() else refreshQueueLabel()
         //у очереди меню есть только для плейлиста
         binding.btnPlayerMenu.visibility =
             if (page == PAGE_QUEUE && !isPlaylistSource()) View.INVISIBLE else View.VISIBLE
@@ -340,30 +499,114 @@ class PlayerFragment : Fragment() {
         icon.alpha = if (active) 1f else 0.6f
     }
 
-    //Читаем текст песни из тега файла и показываем на странице «Текст песни»
+    //Показываем на странице «Текст песни» свой текст из базы, а если его нет - текст из тега файла
     private fun loadLyrics(song: Song) {
         binding.tvLyricsTitle.text = song.title
+        if (lyricsEditing && lyricsSong?.id != song.id) setLyricsEditing(false)
         lyricsJob?.cancel()
         lyricsJob = viewLifecycleOwner.lifecycleScope.launch {
-            val appContext = requireContext().applicationContext
-            val text = withContext(Dispatchers.IO) {
-                LyricsReader.read(appContext, song.id, song.getContentUri())
-            }
+            val lyrics = withContext(Dispatchers.IO) { lyricsRepository.get(song) }
             _binding ?: return@launch
-            binding.btnLyricsFont.visibility = if (text != null) View.VISIBLE else View.INVISIBLE
-            if (text != null) {
-                binding.tvLyrics.text = text
-                binding.tvLyrics.gravity = android.view.Gravity.START
-                binding.tvLyrics.textAlignment = View.TEXT_ALIGNMENT_VIEW_START
-                binding.tvLyrics.alpha = 1f
-            } else {
-                binding.tvLyrics.text = "Текста песни в файле нет"
-                binding.tvLyrics.gravity = android.view.Gravity.CENTER
-                binding.tvLyrics.textAlignment = View.TEXT_ALIGNMENT_CENTER
-                binding.tvLyrics.alpha = 0.6f
-            }
+            lyricsSong = song
+            lyricsText = lyrics.text
+            lyricsCustom = lyrics.isCustom
+            if (!lyricsEditing) showLyricsText()
             binding.lyricsScroll.scrollTo(0, 0)
         }
+    }
+
+    private fun showLyricsText() {
+        val text = lyricsText
+        binding.btnLyricsFont.visibility = if (text != null) View.VISIBLE else View.INVISIBLE
+        binding.btnLyricsShare.visibility = if (text != null) View.VISIBLE else View.INVISIBLE
+        if (text != null) {
+            binding.tvLyrics.text = text
+            binding.tvLyrics.gravity = android.view.Gravity.START
+            binding.tvLyrics.textAlignment = View.TEXT_ALIGNMENT_VIEW_START
+            binding.tvLyrics.alpha = 1f
+        } else {
+            binding.tvLyrics.text = "Текст песни отсутствует. Нажмите на значок редактирования справа сверху, чтобы добавить."
+            binding.tvLyrics.gravity = android.view.Gravity.CENTER
+            binding.tvLyrics.textAlignment = View.TEXT_ALIGNMENT_CENTER
+            binding.tvLyrics.alpha = 0.6f
+        }
+    }
+
+    //Нажатие на значок правки: если текст исправлялся, предлагаем выбор, иначе сразу открываем правку
+    private fun onLyricsEditClick() {
+        if (lyricsSong == null) return
+        if (!lyricsCustom) { setLyricsEditing(true); return }
+        val view = LayoutInflater.from(requireContext()).inflate(R.layout.dialog_lyrics_choice, null)
+        val dialog = AlertDialog.Builder(requireContext()).setView(view).create()
+        dialog.window?.setBackgroundDrawable(android.graphics.Color.TRANSPARENT.let { android.graphics.drawable.ColorDrawable(it) })
+        view.findViewById<View>(R.id.btnLyricsChoiceEdit).setOnClickListener { dialog.dismiss(); setLyricsEditing(true) }
+        view.findViewById<View>(R.id.btnLyricsChoiceReset).setOnClickListener { dialog.dismiss(); confirmResetLyrics() }
+        dialog.show()
+    }
+
+    private fun setLyricsEditing(on: Boolean) {
+        lyricsEditing = on
+        binding.etLyrics.visibility = if (on) View.VISIBLE else View.GONE
+        binding.btnLyricsCancel.visibility = if (on) View.VISIBLE else View.GONE
+        binding.btnLyricsSave.visibility = if (on) View.VISIBLE else View.GONE
+        binding.lyricsScroll.visibility = if (on) View.GONE else View.VISIBLE
+        binding.btnLyricsEdit.visibility = if (on) View.GONE else View.VISIBLE
+        binding.btnLyricsFont.visibility = if (on || lyricsText == null) View.INVISIBLE else View.VISIBLE
+        binding.btnLyricsShare.visibility = if (on) View.GONE else if (lyricsText == null) View.INVISIBLE else View.VISIBLE
+        val imm = requireContext().getSystemService(android.content.Context.INPUT_METHOD_SERVICE)
+                as android.view.inputmethod.InputMethodManager
+        if (on) {
+            binding.etLyrics.setText(lyricsText.orEmpty())
+            binding.etLyrics.textSize = FONT_SIZES_SP[fontSizeIndex()]
+            binding.etLyrics.requestFocus()
+            imm.showSoftInput(binding.etLyrics, 0)
+        } else {
+            imm.hideSoftInputFromWindow(binding.etLyrics.windowToken, 0)
+        }
+    }
+
+    private fun saveLyrics() {
+        val song = lyricsSong ?: return
+        val text = binding.etLyrics.text.toString()
+        viewLifecycleOwner.lifecycleScope.launch {
+            withContext(Dispatchers.IO) { lyricsRepository.save(song.id, text) }
+            _binding ?: return@launch
+            setLyricsEditing(false)
+            loadLyrics(song)
+            Toast.makeText(requireContext(), "Текст сохранён", Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    //Перед возвратом к тексту из файла объясняем, что правки пропадут
+    private fun confirmResetLyrics() {
+        val view = LayoutInflater.from(requireContext()).inflate(R.layout.dialog_lyrics_reset, null)
+        val dialog = AlertDialog.Builder(requireContext()).setView(view).create()
+        dialog.window?.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(android.graphics.Color.TRANSPARENT))
+        view.findViewById<View>(R.id.btnLyricsResetConfirm).setOnClickListener { dialog.dismiss(); resetLyrics() }
+        view.findViewById<View>(R.id.btnLyricsResetCancel).setOnClickListener { dialog.dismiss() }
+        dialog.show()
+    }
+
+    private fun resetLyrics() {
+        val song = lyricsSong ?: return
+        viewLifecycleOwner.lifecycleScope.launch {
+            withContext(Dispatchers.IO) { lyricsRepository.reset(song.id) }
+            _binding ?: return@launch
+            loadLyrics(song)
+            Toast.makeText(requireContext(), "Возвращён первоначальный текст", Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    //Поделиться текстом песни через системное меню «Отправить»
+    private fun shareLyrics() {
+        val song = lyricsSong ?: return
+        val text = lyricsText ?: return
+        val intent = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
+            type = "text/plain"
+            putExtra(android.content.Intent.EXTRA_SUBJECT, song.title)
+            putExtra(android.content.Intent.EXTRA_TEXT, "${song.artist} - ${song.title}\n\n$text")
+        }
+        startActivity(android.content.Intent.createChooser(intent, "Поделиться текстом"))
     }
 
     private fun setupControls() {
@@ -466,6 +709,9 @@ class PlayerFragment : Fragment() {
 
             binding.tvTitle.text = currentSong?.title
             binding.tvArtist.text =currentSong?.artist
+            //сменился трек: сердечко и режим перемешивания относятся к новому
+            updateFavoriteIcon()
+            updateShuffleIcon()
             refreshQueueLabel()
 
             //находим индекс трека в плейлисте
@@ -516,7 +762,7 @@ class PlayerFragment : Fragment() {
 
         playerViewModel.isPlaying.observe(viewLifecycleOwner) { isPlaying ->
             binding.playPauseButton.setImageResource(
-                if (isPlaying) R.drawable.ic_pause_white else R.drawable.ic_play_white
+                if (isPlaying) R.drawable.ic_pause_accent else R.drawable.ic_play_accent
             )
         }
 

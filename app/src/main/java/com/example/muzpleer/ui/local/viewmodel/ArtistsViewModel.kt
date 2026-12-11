@@ -13,6 +13,8 @@ import com.example.muzpleer.model.Song
 import com.example.muzpleer.repository.ArtistRepository
 import com.example.muzpleer.room.entity.ArtistFile
 import com.example.muzpleer.ui.local.helper.IPreferenceHelper
+import com.example.muzpleer.util.SongSortField
+import com.example.muzpleer.util.sortItemsBy
 import com.example.muzpleer.util.isExistingLocalFile
 import com.example.muzpleer.util.saveDefaultCoverToCache
 import kotlinx.coroutines.launch
@@ -40,6 +42,23 @@ class ArtistsViewModel(
 
     private val _filteredListArtistSong = MutableLiveData<List<Song>>()
     val filteredListArtistSong: LiveData<List<Song>> = _filteredListArtistSong
+
+    //сортировка списка: «Без сортировки» - свой порядок, заданный перетаскиванием
+    var sortField = SongSortField.NONE
+        private set
+    var sortAscending = true
+        private set
+
+    fun setSort(field: SongSortField, ascending: Boolean) {
+        sortField = field
+        sortAscending = ascending
+        _filteredArtists.value = _filteredArtists.value  //тот же список заново: экран пересортирует его
+    }
+
+    /** Порядок для показа; при «Без сортировки» список не меняется. */
+    fun sortForDisplay(list: List<Artist>): List<Artist> = sortItemsBy(
+        list, sortField, sortAscending,
+        { it.name }, { it.songs.size }, { a -> a.songs.sumOf { it.duration.coerceAtLeast(0L) } }, { "" }, { it.albums.size })
 
     fun getPositionArtist(): Int { return helper.getPositionArtist() }
     fun savePositionArtist(position: Int) { helper.savePositionArtist(position) }
@@ -131,11 +150,15 @@ class ArtistsViewModel(
      * Сохраняет обложку исполнителя. Выбранную картинку сначала копируем в память приложения:
      * временный content-URI позже может перестать читаться, и обложка пропадала бы.
      */
-    fun saveCoverArtistToDatabase(context: Context, uri: Uri, artistId: Long) {
+    fun saveCoverArtistToDatabase(context: Context, uri: Uri, artistId: Long, onDone: () -> Unit = {}) {
         Log.d(TAG, "6--- ArtistsViewModel saveCoverArtistToDatabase uri = $uri artistId = $artistId")
         viewModelScope.launch {
-            val savedPath = copyCoverOrKeepUri(context, uri, "artist", artistId)
-            artistsRepository.updateArtistArtUri(artistId, savedPath)
+            try {
+                val savedPath = copyCoverOrKeepUri(context, uri, "artist", artistId)
+                artistsRepository.updateArtistArtUri(artistId, savedPath)
+            } finally {
+                onDone()  //экран закрываем после записи в базу (и при ошибке тоже)
+            }
             loadArtists() // Обновляем список артистов
         }
     }

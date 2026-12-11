@@ -1,5 +1,6 @@
 package com.example.muzpleer
 
+import com.example.muzpleer.util.panelColor
 import android.Manifest
 import android.content.ActivityNotFoundException
 import android.content.Context
@@ -46,13 +47,10 @@ import com.bumptech.glide.load.engine.DiskCacheStrategy
 import com.bumptech.glide.load.engine.GlideException
 import com.bumptech.glide.request.RequestListener
 import com.example.muzpleer.databinding.ActivityMainBinding
-import com.example.muzpleer.databinding.ItemMusicBinding
 import com.example.muzpleer.model.PlaybackSource
 import com.example.muzpleer.model.Song
 import com.example.muzpleer.model.SourceType
 import com.example.muzpleer.ui.local.TabLocalFragment
-import com.example.muzpleer.ui.local.adapters.SongsAdapter
-import com.example.muzpleer.ui.local.frags.SongListFolderFragment
 import com.example.muzpleer.ui.local.helper.IPreferenceHelper
 import com.example.muzpleer.ui.local.helper.PreferenceHelperImpl
 import com.example.muzpleer.ui.local.viewmodel.SharedViewModel
@@ -143,11 +141,25 @@ class MainActivity : AppCompatActivity() {
         val splashScreen = installSplashScreen()
         // Установить основную тему (переключаемся на обычную тему после заставки)
         setTheme(R.style.Theme_MuzPleer_NoActionBar)
+        com.example.muzpleer.util.ThemeManager.apply(this) //цвет акцента из настроек
         super.onCreate(savedInstanceState)
 
         binding = ActivityMainBinding.inflate(layoutInflater)
+
+        //таймер остановки: возвращаем после перезапуска и показываем значок в нижнем плеере
+        com.example.muzpleer.util.SleepTimer.restore(this)
+        com.example.muzpleer.util.SleepTimer.remaining.observe(this) { left ->
+            val badge = binding.appBarMain.contentMain.timerBadge
+            val end = com.example.muzpleer.util.SleepTimer.endWall
+            badge.visibility = if (left != null && end != null) android.view.View.VISIBLE else android.view.View.GONE
+            if (end != null) binding.appBarMain.contentMain.timerBadgeText.text = com.example.muzpleer.util.SleepTimer.formatEnd(end)
+        }
         setContentView(binding.root)
+        //фон за экранами из настроек темы (окно, чтобы он был за всеми экранами и мини-плеером)
+        window.setBackgroundDrawable(com.example.muzpleer.util.AppBackground.drawable(this, com.example.muzpleer.util.AppBackground.load(this)))
+        com.example.muzpleer.util.ThemeManager.playCrossfade(this) //плавный переход после смены темы
         navController = findNavController(R.id.nav_host_fragment_content_main)
+        readImportIntent(intent)
 
         appPreferences =PreferenceHelperImpl(this.application)
         // Находим ViewPager через findViewById
@@ -177,7 +189,7 @@ class MainActivity : AppCompatActivity() {
         // menu should be considered as top level destinations.
         appBarConfiguration = AppBarConfiguration(
             setOf(
-                R.id.tabLocalFragment,  R.id.settingsFragment, R.id.helpFragment, R.id.downloadFragment), drawerLayout
+                R.id.tabLocalFragment), drawerLayout
         )
         setupActionBarWithNavController(navController, appBarConfiguration)
         //заголовок экранов из шторки ставим по месту назначения: так он верный и при переходе, и при возврате кнопкой Назад
@@ -187,6 +199,11 @@ class MainActivity : AppCompatActivity() {
                 R.id.downloadFragment -> R.string.download_track
                 R.id.settingsFragment -> R.string.settings
                 R.id.helpFragment -> R.string.help
+                R.id.themeFragment -> R.string.change_theme
+                R.id.backgroundFragment -> R.string.change_background
+                R.id.generateBackgroundFragment -> R.string.gen_bg_title
+                R.id.duplicatesFragment -> R.string.duplicates_title
+                R.id.splashImageFragment -> R.string.splash_image_title
                 else -> null
             }
             titleRes?.let { viewModel.setAppBarTitle(getString(it)) }
@@ -222,6 +239,14 @@ class MainActivity : AppCompatActivity() {
                         navController.navigate(R.id.downloadFragment, null, drawerNavOptions)
                         true
                     }
+                    R.id.nav_equalizer -> {
+                        navController.navigate(R.id.equalizerFragment, null, drawerNavOptions)
+                        true
+                    }
+                    R.id.nav_theme -> {
+                        navController.navigate(R.id.themeFragment, null, drawerNavOptions)
+                        true
+                    }
                     R.id.nav_setting -> {
                         Log.d(TAG, "MainActivity onNavigationItemSelected nav_setting")
                         navController.navigate(R.id.settingsFragment, null, drawerNavOptions)
@@ -234,16 +259,14 @@ class MainActivity : AppCompatActivity() {
                     }
                     R.id.nav_share -> {
                         Log.d(TAG, "MainActivity onNavigationItemSelected nav_share")
-                        //поделиться - передаём ссылку на приложение в маркете
+                        //поделиться - передаём ссылку на приложение в RuStore
                         shareApp()
-                        toast(getString(R.string.stub))
                         true
                     }
                     R.id.nav_rate -> {
                         Log.d(TAG, "MainActivity onNavigationItemSelected nav_send")
-                        //оценить приложение - попадаем на страницу приложения в маркете
+                        //оценить приложение - открываем страницу приложения в RuStore
                         rateApp()
-                        toast(getString(R.string.stub))
                         true
                     }
                     else -> false
@@ -279,8 +302,9 @@ class MainActivity : AppCompatActivity() {
         }
 
         playerViewModel.isPlaying.observe(this) { isPlaying ->
+            com.example.muzpleer.util.NowPlaying.isPlaying.value = isPlaying //для эквалайзера в строках списков
             playPause.setImageResource(
-                if (isPlaying) R.drawable.ic_pause_white else R.drawable.ic_play_white
+                if (isPlaying) R.drawable.ic_pause_accent else R.drawable.ic_play_accent
             )
         }
 
@@ -378,6 +402,13 @@ class MainActivity : AppCompatActivity() {
         binding.appBarMain.mainTitle.text = title
     }
 
+    /** Временный показ цвета панелей (экран «Сменить тему»); null - вернуть цвет из темы. */
+    fun previewPanelColor(color: Int?) {
+        val c = color ?: panelColor()
+        binding.appBarMain.toolbar.setBackgroundColor(c)
+        binding.appBarMain.contentMain.playerBottom.setBackgroundColor(c)
+    }
+
     fun getCurrentTitle(): String {
         return binding.appBarMain.mainTitle.text.toString()
     }
@@ -397,16 +428,8 @@ class MainActivity : AppCompatActivity() {
             }
         }
         if (currentFragment is TabLocalFragment) {
-            val currentPosition = currentFragment.viewPager.currentItem
-            val tabTitle = when (currentPosition) {
-                0 -> "Треки"
-                1 -> "Папки"
-                2 -> "Избранное"
-                3 -> "Плейлисты"
-                4 -> "Альбомы"
-                5 -> "Исполнители"
-                else -> "Музыка на ладони"
-            }
+            //название текущей вкладки и число строк в её списке
+            val tabTitle = currentFragment.currentToolbarTitle() ?: "Музыка на ладони"
             binding.appBarMain.mainTitle.text = tabTitle
         } else {
             // Если не на вкладках, ставим стандартный заголовок
@@ -460,6 +483,41 @@ class MainActivity : AppCompatActivity() {
     }
 
     private var playbackSourceOpened = false
+
+    //трек, добавленный через «Поделиться» из другого приложения: после обновления данных открываем его папку
+    private var pendingImport: Pair<String, Long>? = null
+
+    private fun readImportIntent(i: Intent?) {
+        val folder = i?.getStringExtra(ImportActivity.EXTRA_FOLDER) ?: return
+        pendingImport = folder to i.getLongExtra(ImportActivity.EXTRA_SONG_ID, -1L)
+        i.removeExtra(ImportActivity.EXTRA_FOLDER)
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        readImportIntent(intent)
+        if (pendingImport != null) {
+            viewModel.refreshLibrary(onScanned = { albumsViewModel.syncAlbums(); artistsViewModel.syncArtist(); foldersViewModel.syncFolders(); playlistsViewModel.loadPlaylists() }) {
+                openImported()
+            }
+        }
+    }
+
+    private fun openImported() {
+        val (path, songId) = pendingImport ?: return
+        pendingImport = null
+        playbackSourceOpened = true
+        navController.popBackStack(R.id.tabLocalFragment, false)
+        (supportFragmentManager.findFragmentById(R.id.nav_host_fragment_content_main)
+            ?.childFragmentManager?.primaryNavigationFragment as? TabLocalFragment)
+            ?.takeIf { it.isAdded && it.view != null }
+            ?.viewPager?.currentItem = SourceType.FOLDER.tab
+        navController.navigate(
+            R.id.songListFolderFragment,
+            bundleOf("folderPath" to path, "folderName" to java.io.File(path).name, "scrollToSongId" to songId)
+        )
+    }
 
     /**
      * При запуске приложения открывает экран со списком песен (плейлист, альбом, исполнитель, папка) или вкладку
@@ -523,7 +581,8 @@ class MainActivity : AppCompatActivity() {
             //восстанавливаем заголовок тулбара
             resetToTabTitle()
             //песня играет или стоит на паузе: открываем список, из которого она выбрана
-            if (playerViewModel.hasCurrentTrack()) openPlaybackSource()
+            if (pendingImport != null) openImported()
+            else if (playerViewModel.hasCurrentTrack()) openPlaybackSource()
 
             Log.d(TAG, "###MainActivity startMediaScan savedSongId = $savedSongId CurrentSong =  ${ viewModel.getCurrentSong()?.title}")
         }
@@ -690,40 +749,35 @@ class MainActivity : AppCompatActivity() {
         const val TAG = "33333"
     }
 
+    //страница приложения в RuStore (идентификатор приложения совпадает с адресом в каталоге)
+    private fun rustoreUrl() = "https://www.rustore.ru/catalog/app/$packageName"
+
     private fun shareApp() {
         try {
             val shareIntent = Intent(Intent.ACTION_SEND).apply {
                 type = "text/plain"
                 putExtra(Intent.EXTRA_SUBJECT, getString(R.string.app_name))
                 putExtra(Intent.EXTRA_TEXT,
-                    "Скачайте крутой музыкальный плеер: https://play.google.com/store/apps/details?id=${packageName}")
+                    "Скачайте музыкальный плеер «${getString(R.string.app_name)}» в RuStore: ${rustoreUrl()}")
             }
             startActivity(Intent.createChooser(shareIntent, "Поделиться приложением"))
-
         } catch (e: Exception) {
             Toast.makeText(this, "Не удалось поделиться приложением", Toast.LENGTH_SHORT).show()
-            Log.e(TAG, "Ошибка при分享приложения: ${e.message}")
+            Log.e(TAG, "Ошибка при отправке ссылки на приложение: ${e.message}")
         }
     }
 
     private fun rateApp() {
+        val uri = rustoreUrl().toUri()
         try {
-            val intent = Intent(Intent.ACTION_VIEW).apply {
-                data ="market://details?id=$packageName".toUri()
-                setPackage("com.android.vending") // Направляем в Google Play
-            }
-
-            startActivity(intent)
-
+            //сначала пробуем открыть страницу в приложении RuStore
+            startActivity(Intent(Intent.ACTION_VIEW, uri).apply { setPackage("ru.vk.store") })
         } catch (e: ActivityNotFoundException) {
-            // Если Google Play не установлен, открываем в браузере
+            //RuStore не установлен или не принял ссылку - открываем страницу в браузере
             try {
-                val intent = Intent(Intent.ACTION_VIEW).apply {
-                    data ="https://play.google.com/store/apps/details?id=$packageName".toUri()
-                }
-                startActivity(intent)
-            } catch (e: Exception) {
-                Toast.makeText(this, "Не удалось открыть страницу оценки", Toast.LENGTH_SHORT).show()
+                startActivity(Intent(Intent.ACTION_VIEW, uri))
+            } catch (e2: Exception) {
+                Toast.makeText(this, "Не удалось открыть страницу приложения", Toast.LENGTH_SHORT).show()
             }
         } catch (e: Exception) {
             Toast.makeText(this, "Ошибка при открытии магазина", Toast.LENGTH_SHORT).show()

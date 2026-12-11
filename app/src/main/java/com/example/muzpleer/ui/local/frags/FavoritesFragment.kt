@@ -1,21 +1,19 @@
 package com.example.muzpleer.ui.local.frags
 
+import com.example.muzpleer.util.indexOfSong
+import com.example.muzpleer.util.accentColor
+import com.example.muzpleer.util.showStripByDefault
 import android.content.Context
 import android.os.Bundle
-import android.text.Editable
-import android.text.TextWatcher
 import android.util.Log
-import android.view.KeyEvent
 import android.view.LayoutInflater
 import android.view.Menu
 import android.view.MenuInflater
 import android.view.MenuItem
 import android.view.View
 import android.view.ViewGroup
-import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputMethodManager
 import android.widget.Toast
-import androidx.constraintlayout.widget.ConstraintLayout
 import androidx.core.content.ContextCompat
 import androidx.core.view.MenuHost
 import androidx.core.view.MenuProvider
@@ -27,6 +25,7 @@ import androidx.recyclerview.widget.ItemTouchHelper
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.viewpager.widget.ViewPager
 import com.example.muzpleer.R
+import com.example.muzpleer.util.applyStripLabels
 import com.example.muzpleer.databinding.FragmentFavoriteBinding
 import com.example.muzpleer.model.PlaybackSource
 import com.example.muzpleer.model.SourceType
@@ -34,13 +33,11 @@ import com.example.muzpleer.model.SongAndPlaylist
 import com.example.muzpleer.ui.local.adapters.FavoritesAdapter
 import com.example.muzpleer.ui.local.adapters.touch.ItemTouchHelperCallback
 import com.example.muzpleer.ui.local.viewmodel.SharedViewModel
+import com.example.muzpleer.util.SongSortField
 import com.example.muzpleer.ui.local.viewmodel.FavoritesViewModel
 import com.example.muzpleer.ui.local.viewmodel.PlaylistsViewModel
 import com.example.muzpleer.ui.player.PlayerViewModel
-import com.example.muzpleer.util.syncShuffleIcon
-import com.example.muzpleer.util.toast
 import com.google.android.material.snackbar.Snackbar
-import com.google.android.material.textfield.TextInputLayout
 import org.koin.androidx.viewmodel.ext.android.activityViewModel
 
 class FavoritesFragment: Fragment() {
@@ -53,6 +50,8 @@ class FavoritesFragment: Fragment() {
     private lateinit var adapter: FavoritesAdapter
     private lateinit var itemTouchHelper: ItemTouchHelper
     private var isEditMode = false
+    private var searchMenuItem: MenuItem? = null //пункт поиска в тулбаре
+    private var currentSearchQuery = ""
     private var totalSongsCount = 0  // Храним общее количество песен (не отфильтрованных)
     private lateinit var navController: NavController
 
@@ -97,16 +96,13 @@ class FavoritesFragment: Fragment() {
             adapter=this@FavoritesFragment.adapter
         }
 
-        // Настраиваем поиск
-        setupSearch()
-
         //загружаем избранные песни
         favoritesViewModel.loadFavoriteSongs()
 
         // Слушаем ОБЩИЙ список избранных песен (не отфильтрованный)
         favoritesViewModel.favoriteSongs.observe(viewLifecycleOwner) { allFavorites ->
             totalSongsCount = allFavorites.size
-            updateSearchVisibility()
+            updateMenuVisibility()  //строка поиска в тулбаре есть, только если в избранном есть треки
 
             Log.d(TAG, "###FavoritesFragment total songs: $totalSongsCount")
         }
@@ -134,13 +130,14 @@ class FavoritesFragment: Fragment() {
                 binding.favoriteEmpty.text = "Здесь пока нет ни одного трека"
             }
 
-            // обновляем меню при загрузке данных
-            requireActivity().invalidateOptionsMenu()
+            //пункты меню обновляем на месте: пересоздание меню во время ввода закрывало бы строку поиска и сбрасывало раскладку клавиатуры
+            updateMenuVisibility()
         }
 
         //восстанавливаем позицию списка после поворота или возвращения на экран и при новой загрузке
         binding.favoriteRecyclerView.layoutManager?.scrollToPosition(favoritesViewModel.getPositionFavoriteSong())
 
+        setupStrip()
         initMenu()
     }
 
@@ -153,167 +150,34 @@ class FavoritesFragment: Fragment() {
         }
     }
 
-    private fun setupSearch() {
-        // Устанавливаем слушатель на иконку поиска
-        binding.inputLayoutSearch.setEndIconOnClickListener {
-            performSearch()
-        }
-
-        // Устанавливаем слушатель на нажатие Enter на клавиатуре
-        binding.inputEditTextSearch.setOnEditorActionListener { _, actionId, _ ->
-            if (actionId == EditorInfo.IME_ACTION_SEARCH) {
-                performSearch()
-                hideKeyboard()
-                return@setOnEditorActionListener true
-            }
-            false
-        }
-
-        // Устанавливаем TextWatcher для поиска при вводе текста
-        binding.inputEditTextSearch.addTextChangedListener(object : TextWatcher {
-            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {
-                // Не нужно
-            }
-
-            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {
-                // Ищем при каждом изменении текста
-                s?.let { query ->
-                    favoritesViewModel.filterFavoriteSongs(query.toString())
-                }
-            }
-
-            override fun afterTextChanged(s: Editable?) {
-                val hasText = s?.isNotEmpty() == true
-                binding.inputLayoutSearch.endIconMode =
-                    if (hasText) TextInputLayout.END_ICON_CLEAR_TEXT
-                    else TextInputLayout.END_ICON_CUSTOM
-                binding.inputLayoutSearch.setEndIconDrawable(
-                    if (hasText) R.drawable.baseline_close_24
-                    else R.drawable.baseline_search_24
-                )
-            }
-        })
-
-        // Очистка по нажатию на иконку
-        binding.inputLayoutSearch.setEndIconOnClickListener {
-            if (binding.inputEditTextSearch.text?.isNotEmpty() == true) {
-                binding.inputEditTextSearch.text?.clear()
-                favoritesViewModel.filterFavoriteSongs("")
-            } else {
-                performSearch()
-            }
-        }
-
-        // Перехватываем нажатие кнопки "Назад" для поля ввода
-        setupBackButtonHandler()
-    }
-
-    // Перехватываем события клавиатуры для кнопки "Назад"
-    private fun setupBackButtonHandler() {
-        binding.inputEditTextSearch.setOnKeyListener { _, keyCode, event ->
-            if (keyCode == KeyEvent.KEYCODE_BACK && event.action == KeyEvent.ACTION_UP) {
-                if (binding.inputEditTextSearch.hasFocus()) {
-                    // Скрываем клавиатуру и убираем фокус ТОЛЬКО при нажатии Back
-                    hideKeyboardAndClearFocus()
-                    return@setOnKeyListener true
-                }
-            }
-            false
-        }
-    }
-
-    private fun hideKeyboardAndClearFocus() {
-        // Убираем фокус с поля
-        binding.inputEditTextSearch.clearFocus()
-
-        // Гарантированно скрываем курсор
-        binding.inputEditTextSearch.isCursorVisible = false
-
-        //стираем текст в поле ввода и показываем весь список
-        if (binding.inputEditTextSearch.text?.isNotEmpty() == true) {
-            binding.inputEditTextSearch.text?.clear()
-            favoritesViewModel.filterFavoriteSongs("")
-        }
-
-        // Скрываем клавиатуру
-        hideKeyboard()
-
-        Log.d(TAG, "hideKeyboardAndClearFocus: фокус снят, курсор скрыт")
-    }
-
-    private fun performSearch() {
-        val query = binding.inputEditTextSearch.text.toString().trim()
-        if (query.isNotEmpty()) {
-            favoritesViewModel.filterFavoriteSongs(query)
-            hideKeyboard()
-        } else {
-            toast("Введите текст для поиска")
-        }
-    }
-
     private fun hideKeyboard() {
         val imm = requireContext().getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager
-        imm.hideSoftInputFromWindow(binding.inputEditTextSearch.windowToken, 0)
-    }
-
-    private fun updateSearchVisibility() {
-        // Показываем строку поиска только если ЕСТЬ песни в избранном
-        val shouldShowSearch = totalSongsCount > 0
-
-        if (shouldShowSearch) {
-            // Показываем строку поиска с анимацией
-            if (binding.inputLayoutSearch.visibility != View.VISIBLE) {
-                binding.inputLayoutSearch.visibility = View.VISIBLE
-                binding.inputLayoutSearch.alpha = 0f
-                binding.inputLayoutSearch.animate()
-                    .alpha(1f)
-                    .setDuration(300)
-                    .start()
-
-                // Обновляем constraints для RecyclerView
-                val params = binding.favoriteRecyclerView.layoutParams as ConstraintLayout.LayoutParams
-                params.topToTop = ConstraintLayout.LayoutParams.UNSET
-                params.topToBottom = binding.inputLayoutSearch.id
-                binding.favoriteRecyclerView.layoutParams = params
-            }
-        } else {
-            // Скрываем строку поиска с анимацией
-            if (binding.inputLayoutSearch.visibility != View.GONE) {
-                binding.inputLayoutSearch.animate()
-                    .alpha(0f)
-                    .setDuration(300)
-                    .withEndAction {
-                        binding.inputLayoutSearch.visibility = View.GONE
-                        // Обновляем constraints для RecyclerView
-                        val params = binding.favoriteRecyclerView.layoutParams as ConstraintLayout.LayoutParams
-                        params.topToBottom = ConstraintLayout.LayoutParams.UNSET
-                        params.topToTop = ConstraintLayout.LayoutParams.PARENT_ID
-                        binding.favoriteRecyclerView.layoutParams = params
-                    }
-                    .start()
-
-                // Очищаем текст поиска
-                binding.inputEditTextSearch.text?.clear()
-                favoritesViewModel.filterFavoriteSongs("")
-                hideKeyboard()
-            }
-        }
-
-        Log.d(TAG, "updateSearchVisibility: totalSongsCount=$totalSongsCount, shouldShowSearch=$shouldShowSearch")
+        imm.hideSoftInputFromWindow(binding.root.windowToken, 0)
     }
 
     override fun onResume() {
         super.onResume()
+        //после настроек и других экранов панель снова по настройке
+        stripVisible = showStripByDefault()
+        applyStripState()
         // Также сбрасываем при возобновлении фрагмента
         resetEditModeOnStart()
 
-        // Обновляем меню
-        activity?.invalidateOptionsMenu()
+        updateStripIcons()
     }
 
     //запоминаем  позицию списка, на которой сделан клик - на случай поворота экрана
     override fun onPause() {
         super.onPause()
+
+        //при уходе с экрана поиск закрывается: при возврате список не должен остаться урезанным
+        //полоска со значками при уходе с экрана снова видна
+        stripVisible = showStripByDefault()
+        if (_binding != null) { applyStripState(); updateStripIcons(); hideSortPanel(false) }
+        hideKeyboard()
+        searchMenuItem?.collapseActionView()
+        currentSearchQuery = ""
+        favoritesViewModel.filterFavoriteSongs("")
 
         // Сбрасываем режим редактирования при уходе с фрагмента
         resetEditModeOnPause()
@@ -329,6 +193,8 @@ class FavoritesFragment: Fragment() {
         super.onDestroyView()
         // Сбрасываем режим редактирования при уничтожении вью
         resetEditModeOnPause()
+        favMenu = null
+        searchMenuItem = null
         _binding = null
     }
 
@@ -352,77 +218,159 @@ class FavoritesFragment: Fragment() {
         }
     }
 
+    private var stripVisible = showStripByDefault()   //по умолчанию как в настройках («Панель с настройками»), после возврата на экран тоже
+    private var eyeItem: MenuItem? = null
+
     fun initMenu() {
         val menuHost: MenuHost = requireActivity()
         menuHost.addMenuProvider(object : MenuProvider {
             override fun onCreateMenu(menu: Menu, menuInflater: MenuInflater) {
                 menuInflater.inflate(R.menu.menu_favorites, menu)
-                menu.syncShuffleIcon(playerViewModel.isShuffleMode())
-
-                // Показываем/скрываем пункт в зависимости от режима
-                val editItem = menu.findItem(R.id.action_edit_order_favorite)
-                editItem.title = if (isEditMode) "Готово" else "Редактировать порядок"
+                favMenu = menu
+                setupSearchItem(menu)
+                eyeItem = menu.findItem(R.id.action_toggle_strip)
+                updateEyeIcon()
             }
+
             override fun onPrepareMenu(menu: Menu) {
-                menu.syncShuffleIcon(playerViewModel.isShuffleMode())
                 super.onPrepareMenu(menu)
-                val editItem = menu.findItem(R.id.action_edit_order_favorite)
-
-                // Меняем цвет в зависимости от режима
-                val color = if (isEditMode) {
-                    ContextCompat.getColor(requireContext(), R.color.colorSecondaryBlue)
-                } else {
-                    ContextCompat.getColor(requireContext(), R.color.white)
-                }
-                editItem?.icon?.setTint(color)
-
-                // Обновляем текст кнопки
-                editItem?.title = if (isEditMode) "Готово" else "Редактировать порядок"
-
-                // вычисляем количество песен в списке
-                val songsCount = favoritesViewModel.filteredFavoriteSongs.value?.size ?: 0
-                Log.d(TAG, "$$$$$ SongPlaylistFragment onPrepareMenu songsCount = $songsCount ")
-                // Простое условие - больше  7 песен
-                menu.findItem(R.id.action_go_to_song_favorite).isVisible = songsCount > 7
+                menu.findItem(R.id.search_toolbar_favorite)?.isVisible = totalSongsCount > 0
             }
 
             override fun onMenuItemSelected(menuItem: MenuItem): Boolean {
-                when(menuItem.itemId){
-                    R.id.action_go_to_song_favorite->{
-                        val favoriteSongs = favoritesViewModel.getFavoriteSongs() //список песен артиста
-                        val currentSong = viewModel.getCurrentSong()
-                        val indexOfSong = favoriteSongs.indexOfFirst { it.mediaUri == currentSong?.mediaUri }
-                        Log.d(TAG, "$$$ FavoritesFragment onMenuItemSelected indexOfSong = $indexOfSong")
-                        (binding.favoriteRecyclerView.layoutManager as LinearLayoutManager).let{
-                            if(indexOfSong >= 0 ) it.scrollToPositionWithOffset(indexOfSong, 0) else it.scrollToPosition(0)
-                        }
-                        return true
-                    }
-
-                    R.id.action_edit_order_favorite -> {
-                        toggleEditMode()
-                        true
-                    }
-
-                    R.id.action_shuffle->{
-                        val newShuffleState = playerViewModel.setPlaybackMode()
-                        // Меняем иконку в зависимости от состояния
-                        if (newShuffleState) {
-                            menuItem.setIcon(R.drawable.baseline_shuffle_24) // подсвеченная иконка
-                            Toast.makeText(context, "Случайный порядок включен", Toast.LENGTH_SHORT).show()
-                        } else {
-                            menuItem.setIcon(R.drawable.icons8_data_white_24) // обычная иконка
-                            Toast.makeText(context, "Прямой порядок включен", Toast.LENGTH_SHORT).show()
-                        }
-                        return   true
-                    }
+                if (menuItem.itemId == R.id.action_toggle_strip) {
+                    stripVisible = !stripVisible
+                    applyStripState()
+                    return true
                 }
                 return false
             }
         }, viewLifecycleOwner, Lifecycle.State.RESUMED)
     }
 
+    //значки полоски под списком: переход к треку, случайный порядок, порядок строк, сортировка
+    private fun setupStrip() {
+        androidx.appcompat.widget.TooltipCompat.setTooltipText(binding.stripGoTo, "К треку")
+        androidx.appcompat.widget.TooltipCompat.setTooltipText(binding.stripShuffle, "Случайный порядок")
+        androidx.appcompat.widget.TooltipCompat.setTooltipText(binding.stripSort, getString(R.string.strip_sort))
+        binding.stripGoTo.setOnClickListener {
+            val favoriteSongs = favoritesViewModel.getFavoriteSongs()
+            val indexOfSong = favoriteSongs.indexOfSong(viewModel.getCurrentSong())
+            (binding.favoriteRecyclerView.layoutManager as LinearLayoutManager).let {
+                if (indexOfSong >= 0) it.scrollToPositionWithOffset(indexOfSong, 0)
+                else { it.scrollToPosition(0); Toast.makeText(requireContext(), "Играющий трек в этом списке не найден", Toast.LENGTH_SHORT).show() }
+            }
+        }
+        binding.stripShuffle.setOnClickListener {
+            val newShuffleState = playerViewModel.setPlaybackMode()
+            updateStripIcons()
+            Toast.makeText(context, if (newShuffleState) "Случайный порядок включен" else "Прямой порядок включен", Toast.LENGTH_SHORT).show()
+        }
+        binding.stripEdit.setOnClickListener { toggleEditMode() }
+        binding.stripSort.setOnClickListener { toggleSortPanel() }
+        setupSortPanel()
+        applyStripState()
+        updateStripIcons()
+    }
+
+    //панель «Сортировать по»: «Без сортировки» - свой порядок, заданный перетаскиванием (по умолчанию)
+    private fun setupSortPanel() {
+        binding.sortPanel.bind({ favoritesViewModel.sortField }, { favoritesViewModel.sortAscending }) { field, asc ->
+            favoritesViewModel.setSort(field, asc)
+            if (field != SongSortField.NONE && isEditMode) toggleEditMode()
+            updateSortUi()
+        }
+        updateSortUi()
+    }
+
+    //значок сортировки окрашен цветом акцента, пока сортировка включена
+    private fun updateSortUi() {
+        if (_binding == null) return
+        val active = favoritesViewModel.sortField != SongSortField.NONE
+        binding.stripSort.imageTintList = android.content.res.ColorStateList.valueOf(
+            if (active) requireContext().accentColor() else ContextCompat.getColor(requireContext(), R.color.white))
+    }
+
+    private fun toggleSortPanel() = binding.sortPanel.toggle()
+
+    private fun hideSortPanel(animate: Boolean = true) = binding.sortPanel.hide(animate)
+
+    private fun applyStripState() {
+        binding.favoriteStrip.visibility = if (stripVisible) View.VISIBLE else View.GONE
+        binding.favoriteStrip.applyStripLabels()
+        updateEyeIcon()
+    }
+
+    private fun updateEyeIcon() {
+        eyeItem?.setIcon(if (stripVisible) R.drawable.ic_visibility_24 else R.drawable.ic_visibility_off_24)
+    }
+
+    //цвета значков: случайный порядок и режим правки порядка окрашены цветом акцента, когда включены
+    private fun updateStripIcons() {
+        if (_binding == null) return
+        val ctx = requireContext()
+        val white = ContextCompat.getColor(ctx, R.color.white)
+        val accent = ctx.accentColor()
+        val shuffle = playerViewModel.isShuffleMode()
+        binding.stripShuffle.setImageResource(if (shuffle) R.drawable.baseline_shuffle_24 else R.drawable.icons8_data_white_24)
+        binding.stripShuffle.imageTintList = android.content.res.ColorStateList.valueOf(if (shuffle) accent else white)
+        binding.stripEdit.imageTintList = android.content.res.ColorStateList.valueOf(if (isEditMode) accent else white)
+        androidx.appcompat.widget.TooltipCompat.setTooltipText(
+            binding.stripEdit, if (isEditMode) "Редактирование порядка" else "Редактировать порядок")
+    }
+
+    private var favMenu: Menu? = null
+
+    private fun updateMenuVisibility() {
+        if (_binding == null) return
+        favMenu?.findItem(R.id.search_toolbar_favorite)?.isVisible = totalSongsCount > 0
+        val songsCount = favoritesViewModel.filteredFavoriteSongs.value?.size ?: 0
+        binding.stripGoTo.visibility = if (songsCount > 7) View.VISIBLE else View.GONE
+    }
+
+    //строка поиска в тулбаре, как в списке «Все треки»
+    private fun setupSearchItem(menu: Menu) {
+        val searchItem = menu.findItem(R.id.search_toolbar_favorite) ?: return
+        searchMenuItem = searchItem
+        val searchView = searchItem.actionView as androidx.appcompat.widget.SearchView
+        searchView.setIconifiedByDefault(true)
+        searchView.queryHint = getString(R.string.search_favorite)
+        //сохраняем состояние поиска при пересоздании меню и повороте экрана
+        if (currentSearchQuery.isNotEmpty()) {
+            searchItem.expandActionView()
+            searchView.setQuery(currentSearchQuery, false)
+        }
+        searchView.setOnQueryTextListener(object : androidx.appcompat.widget.SearchView.OnQueryTextListener {
+            override fun onQueryTextSubmit(query: String?) = false
+
+            override fun onQueryTextChange(newText: String?): Boolean {
+                currentSearchQuery = newText.orEmpty()
+                favoritesViewModel.filterFavoriteSongs(currentSearchQuery)
+                return true
+            }
+        })
+        searchItem.setOnActionExpandListener(object : MenuItem.OnActionExpandListener {
+            override fun onMenuItemActionExpand(item: MenuItem): Boolean {
+                //клавиатура закрыла бы выдвинутую панель сортировки и список: панель убираем
+                if (_binding != null) hideSortPanel()
+                return true
+            }
+
+            override fun onMenuItemActionCollapse(item: MenuItem): Boolean {
+                currentSearchQuery = ""
+                favoritesViewModel.filterFavoriteSongs("")
+                return true
+            }
+        })
+    }
+
     private fun toggleEditMode() {
+        //перетаскивание меняет свой порядок: при сортировке переключаемся на «Без сортировки»
+        if (!isEditMode && favoritesViewModel.sortField != SongSortField.NONE) {
+            favoritesViewModel.setSort(SongSortField.NONE, favoritesViewModel.sortAscending)
+            binding.sortPanel.refresh()
+            updateSortUi()
+        }
         val newEditMode = !isEditMode
         isEditMode = newEditMode
         adapter.setEditMode(newEditMode)
@@ -435,8 +383,7 @@ class FavoritesFragment: Fragment() {
             itemTouchHelper.attachToRecyclerView(null) // Отключаем перетаскивание
            // saveOrderChanges()
         }
-        // Обновляем меню
-        activity?.invalidateOptionsMenu()
+        updateStripIcons()
     }
 
     private fun showEditModeHint() {

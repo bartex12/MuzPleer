@@ -18,7 +18,9 @@ import com.example.muzpleer.room.entity.SongFile
 import com.example.muzpleer.room.utils.fromSongFileToSong
 import com.example.muzpleer.ui.local.helper.IPreferenceHelper
 import com.example.muzpleer.util.getNormalizedPath
+import com.example.muzpleer.util.SongSortField
 import com.example.muzpleer.util.getSortedDataSong
+import com.example.muzpleer.util.sortSongsBy
 import com.example.muzpleer.util.UserMessenger
 import com.example.muzpleer.util.saveDefaultCoverToCache
 import kotlinx.coroutines.Dispatchers
@@ -59,17 +61,9 @@ class SharedViewModel(
     private val _selectedSongPosition = MutableLiveData<Int>(RecyclerView.NO_POSITION)
     val selectedSongPosition: LiveData<Int> = _selectedSongPosition
 
-    private val _selectedAlbumPosition = MutableLiveData<Int>(RecyclerView.NO_POSITION)
-    val selectedAlbumPosition: LiveData<Int> = _selectedAlbumPosition
 
-    private val _selectedArtistPosition = MutableLiveData<Int>(RecyclerView.NO_POSITION)
-    val selectedArtistPosition: LiveData<Int> = _selectedArtistPosition
 
-    private val _selectedFolderPosition = MutableLiveData<Int>(RecyclerView.NO_POSITION)
-    val selectedFolderPosition: LiveData<Int> = _selectedFolderPosition
 
-    private val _selectedPlaylistPosition = MutableLiveData<Int>(RecyclerView.NO_POSITION)
-    val selectedPlaylistPosition: LiveData<Int> = _selectedPlaylistPosition
 
 
     //индекс выбранной песни в отсортированном(!) списке песен
@@ -142,13 +136,67 @@ class SharedViewModel(
     //поэтому результат запоминается и пересчитывается только когда список песен заменили
     //(любое изменение песни создаёт новый список, так что сравнение по ссылке достаточно)
     private var sortedSongsSource: List<Song>? = null
+    private var sortedSongsKey: Triple<SongSortField, Boolean, Int>? = null
     private var sortedSongsCache: List<Song> = emptyList()
 
-    private fun getSortedSongs(): List<Song> {
+    //сортировка вкладки «Все треки»: NONE - порядок по названию, как был всегда
+    var sortField = SongSortField.NONE
+        private set
+    var sortAscending = true
+        private set
+    private var datesAdded: Map<Long, Long> = emptyMap()
+    private var lastQuery = ""
+
+    /** Сортирует список для показа и для воспроизведения по выбранному полю. */
+    fun sortForDisplay(list: List<Song>): List<Song> =
+        if (sortField == SongSortField.NONE) getSortedDataSong(list)
+        else sortSongsBy(list, sortField, sortAscending, datesAdded)
+
+    /** Включает сортировку вкладки «Все треки» и перестраивает список; воспроизведение идёт в том же порядке. */
+    fun setSort(field: SongSortField, ascending: Boolean) {
+        sortField = field
+        sortAscending = ascending
+        viewModelScope.launch {
+            if (field == SongSortField.DATE_ADDED) {
+                datesAdded = withContext(Dispatchers.IO) {
+                    try { getSongs().associate { it.id to (repository.getById(it.id)?.dateAdded ?: 0L) } }
+                    catch (e: Exception) { emptyMap() }
+                }
+            }
+            //сортированный список для воспроизведения и новый список для экрана
+            _currentSong.value?.let { updateIndexOfCurrentSong(it) }
+            if (songs.value != null) _filteredSongs.value = songs.value!!.filterSongsByQuery(lastQuery)
+        }
+    }
+
+    //сортировка в списках треков альбома, исполнителя, папки: «Без сортировки» - порядок списка по умолчанию
+    var listSortField = SongSortField.NONE
+        private set
+    var listSortAscending = true
+        private set
+    private var listSortKey = ""  //для какого списка действует сортировка
+
+    fun setListSort(key: String, field: SongSortField, ascending: Boolean) {
+        listSortKey = key
+        listSortField = field
+        listSortAscending = ascending
+    }
+
+    /** При открытии другого списка сортировка сбрасывается на «Без сортировки». */
+    fun resetListSortIfOther(key: String) {
+        if (listSortKey != key) setListSort(key, SongSortField.NONE, true)
+    }
+
+    /** Порядок треков для показа и воспроизведения; при «Без сортировки» список не меняется. */
+    fun sortListSongs(list: List<Song>): List<Song> = sortSongsBy(list, listSortField, listSortAscending)
+
+    fun getSortedSongs(): List<Song> {
         val source = getSongs()
-        if (source !== sortedSongsSource) {
-            sortedSongsCache = getSortedDataSong(source)
+        val key = Triple(sortField, sortAscending, System.identityHashCode(datesAdded))
+        if (source !== sortedSongsSource || key != sortedSongsKey) {
+            sortedSongsCache = sortForDisplay(source)
             sortedSongsSource = source
+            sortedSongsKey = key
         }
         return sortedSongsCache
     }
@@ -193,6 +241,7 @@ class SharedViewModel(
     internal fun filterSongs(query: String) {
         //данные ещё не загружены: фильтровать нечего, пустой результат принимался за "список пуст"
         if (songs.value == null) return
+        lastQuery = query
         _filteredSongs.value = (songs.value ?: listOf()).filterSongsByQuery(query)
     }
 
@@ -218,10 +267,6 @@ class SharedViewModel(
 
     fun setSelectedPosition(position: Int) { _selectedSongPosition.value = position }
 
-    fun setSelectedAlbumPosition(position: Int) { _selectedAlbumPosition.value = position }
-    fun setSelectedArtistPosition(position: Int) { _selectedArtistPosition.value = position }
-    fun setSelectedFolderPosition(position: Int) { _selectedFolderPosition.value = position }
-    fun setSelectedPlaylistPosition(position: Int) { _selectedPlaylistPosition.value = position }
 
     /**
      * Восстановление последней песни при запуске: играть продолжает тот список, из которого она была выбрана

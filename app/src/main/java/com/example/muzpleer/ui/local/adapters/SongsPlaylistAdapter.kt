@@ -7,8 +7,10 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Color
 import android.graphics.drawable.Drawable
-import android.net.Uri
+import androidx.lifecycle.Observer
+import androidx.lifecycle.findViewTreeLifecycleOwner
 import android.util.Log
+import com.example.muzpleer.util.audioFormatText
 import android.view.LayoutInflater
 import android.view.MotionEvent
 import android.view.View
@@ -58,6 +60,7 @@ class SongsPlaylistAdapter(   private val viewModel: SharedViewModel,
 
     companion object{
         const val TAG = "33333"
+        private const val FAV_PAYLOAD = "fav"
     }
 
     private var isEditMode = false
@@ -106,6 +109,35 @@ class SongsPlaylistAdapter(   private val viewModel: SharedViewModel,
             }
     }
 
+    //id избранных треков (для значка сердечка на обложке)
+    private var favoriteIds: Set<Long> = emptySet()
+    private var favObserver: Observer<Set<Long>>? = null
+
+    override fun onAttachedToRecyclerView(recyclerView: RecyclerView) {
+        super.onAttachedToRecyclerView(recyclerView)
+        val owner = recyclerView.findViewTreeLifecycleOwner() ?: return
+        val observer = Observer<Set<Long>> { ids ->
+            favoriteIds = ids
+            notifyItemRangeChanged(0, itemCount, FAV_PAYLOAD)
+        }
+        favObserver = observer
+        favoritesViewModel.favoriteIds.observe(owner, observer)
+    }
+
+    override fun onDetachedFromRecyclerView(recyclerView: RecyclerView) {
+        favObserver?.let { favoritesViewModel.favoriteIds.removeObserver(it) }
+        favObserver = null
+        super.onDetachedFromRecyclerView(recyclerView)
+    }
+
+    override fun onBindViewHolder(holder: MusicViewHolder, position: Int, payloads: MutableList<Any>) {
+        if (payloads.contains(FAV_PAYLOAD)) {
+            holder.updateFavBadge(data[position])
+        } else {
+            super.onBindViewHolder(holder, position, payloads)
+        }
+    }
+
     override fun getItemCount(): Int {
         return data.size
     }
@@ -116,7 +148,12 @@ class SongsPlaylistAdapter(   private val viewModel: SharedViewModel,
         private lateinit var currentSong: Song
 
         @SuppressLint("ClickableViewAccessibility")
+        fun updateFavBadge(track: Song) {
+            binding.favBadge.visibility = if (track.id in favoriteIds) View.VISIBLE else View.GONE
+        }
+
         fun bind(track: Song) {
+            updateFavBadge(track)
             currentSong = track
 
             binding.trackTitlePlaylist.text = track.title
@@ -279,7 +316,7 @@ class SongsPlaylistAdapter(   private val viewModel: SharedViewModel,
             ViewGroup.LayoutParams.MATCH_PARENT,
             ViewGroup.LayoutParams.WRAP_CONTENT
         )
-        dialog.window?.setBackgroundDrawableResource(android.R.color.white)
+        dialog.window?.setBackgroundDrawableResource(android.R.color.transparent)
 
         // Заполняем данные
         dialog.findViewById<TextView>(R.id.tvTitle).text = song.title ?: "Неизвестно"
@@ -292,6 +329,8 @@ class SongsPlaylistAdapter(   private val viewModel: SharedViewModel,
         viewModel.getSongDetails(song.id) { songFile ->
             dialog.findViewById<TextView>(R.id.tvSize).text =
                 formatFileSize(songFile?.size ?: 0)
+            dialog.findViewById<TextView>(R.id.tvFormat).text =
+                audioFormatText(context, song.id, songFile?.path)
             dialog.findViewById<TextView>(R.id.tvYear).text =
                 songFile?.year?.toString() ?: "Неизвестно"
             dialog.findViewById<TextView>(R.id.tvDateAdded).text =

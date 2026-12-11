@@ -1,5 +1,6 @@
 package com.example.muzpleer.ui.local.adapters
 
+import com.example.muzpleer.util.getNormalizedPath
 import android.annotation.SuppressLint
 import android.app.Dialog
 import android.content.Context
@@ -9,6 +10,7 @@ import android.graphics.Color
 import android.graphics.drawable.Drawable
 import android.os.Bundle
 import android.util.Log
+import com.example.muzpleer.util.audioFormatText
 import android.view.LayoutInflater
 import android.view.MotionEvent
 import android.view.View
@@ -97,7 +99,11 @@ class FavoritesAdapter(
         viewModel.currentSong
             .observe(holder.itemView.context as LifecycleOwner) { currentSong ->
                 try{
-                    holder.itemView.isSelected = data[position].mediaUri == currentSong?.mediaUri
+                    //сравниваем по id или по нормализованному пути: из папок, альбомов и плейлистов запись может быть в другом виде
+                    val item = data[position]
+                    holder.itemView.isSelected = currentSong != null &&
+                            (item.id == currentSong.id ||
+                                    getNormalizedPath(item.mediaUri) == getNormalizedPath(currentSong.mediaUri))
                 }catch(e: Exception){
                     Log.d(TAG, "FavoritesAdapter Ошибка: ${e.message}")
                 }
@@ -246,60 +252,6 @@ class FavoritesAdapter(
         popup.showAsDropDown(view, 0, - popupView.measuredHeight)
     }
 
-//    private fun showPopupMenu(view: View, song: Song) {
-//        val context = view.context
-//        val popup = PopupMenu(context, view)
-//        popup.menuInflater.inflate(R.menu.song_item_menu, popup.menu)
-//
-//        favoritesViewModel.checkIsFavoriteWithCallback(song.id) {isFavorite->
-//            popup.menu.findItem(R.id.action_add_to_favorites).isVisible = !isFavorite
-//            popup.menu.findItem(R.id.action_remove_from_favorites).isVisible = isFavorite
-//        }
-//
-//        popup.setOnMenuItemClickListener { menuItem ->
-//            when (menuItem.itemId) {
-//                R.id.action_add_to_favorites -> {
-//                    favoritesViewModel.toggleFavorite(song)
-//                    true
-//                }
-//                R.id.action_remove_from_favorites -> {
-//                    favoritesViewModel.toggleFavorite(song)
-//                    true
-//                }
-//                R.id.action_add_to_playlist -> {
-//                    // 🔧 Навигация к фрагменту с передачей параметров через Bundle
-//                    navigateToChoosePlaylistFragment(context, song)
-//                    true
-//                }
-//                R.id.action_change_cover -> {  //сменить обложку
-//                    Log.d(TAG, "!!!FavoritesAdapter showPopupMenu action_change_cover:" +
-//                            "song title = ${song.title} song artUri =  ${song.artUri}")
-//                    //запоминаем во ViewModel выбранную песню
-//                    viewModel.setSelectedSong(song)
-//                    //идём во фрагмент замены обложки с источником вызова адаптера
-//                    view.findNavController().navigate(R.id.coverChangeFragment)
-//                    true
-//                }
-//                R.id.edit_song_info -> { //изменить информацию о песне
-//                    viewModel.setSelectedSong(song)
-//                    // Переходим к редактированию
-//                    view.findNavController().navigate(R.id.editSongFragment)
-//                    true
-//                }
-//                R.id.action_send -> {
-//                    shareSong(context, song) // Вызов функции для отправки песни
-//                    true
-//                }
-//                R.id.  action_song_info -> {
-//                    showSongInfoDialog(context, song)
-//                    true
-//                }
-//                else -> false
-//            }
-//        }
-//        popup.show()
-//    }
-
     /**
      * 🔧 Навигация к ChoosePlaylistFragment с передачей параметров
      */
@@ -362,7 +314,7 @@ class FavoritesAdapter(
             ViewGroup.LayoutParams.MATCH_PARENT,
             ViewGroup.LayoutParams.WRAP_CONTENT
         )
-        dialog.window?.setBackgroundDrawableResource(android.R.color.white)
+        dialog.window?.setBackgroundDrawableResource(android.R.color.transparent)
 
         // Заполняем данные
         dialog.findViewById<TextView>(R.id.tvTitle).text = song.title ?: "Неизвестно"
@@ -375,6 +327,8 @@ class FavoritesAdapter(
         viewModel.getSongDetails(song.id) { songFile ->
             dialog.findViewById<TextView>(R.id.tvSize).text =
                 formatFileSize(songFile?.size ?: 0)
+            dialog.findViewById<TextView>(R.id.tvFormat).text =
+                audioFormatText(context, song.id, songFile?.path)
             dialog.findViewById<TextView>(R.id.tvYear).text =
                 songFile?.year?.toString() ?: "Неизвестно"
             dialog.findViewById<TextView>(R.id.tvDateAdded).text =

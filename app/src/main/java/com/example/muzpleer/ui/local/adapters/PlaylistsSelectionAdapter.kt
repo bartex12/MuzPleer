@@ -8,7 +8,6 @@ import android.view.LayoutInflater
 import android.view.ViewGroup
 import android.widget.ImageView
 import androidx.core.net.toUri
-import androidx.lifecycle.LifecycleOwner
 import androidx.recyclerview.widget.RecyclerView
 import com.bumptech.glide.Glide
 import com.bumptech.glide.load.DataSource
@@ -50,11 +49,6 @@ class PlaylistsSelectionAdapter (
     override fun onBindViewHolder(holder: PlaylistsViewHolder, position: Int) {
         holder.bind(playlists[position])
 
-        // Следим за изменениями выбранной позиции
-        viewModel.selectedAlbumPosition
-            .observe(holder.itemView.context as LifecycleOwner) { selectedPos ->
-                holder.itemView.isSelected = position == selectedPos
-            }
     }
 
     override fun getItemCount() = playlists.size
@@ -90,7 +84,6 @@ class PlaylistsSelectionAdapter (
             }?: binding.playlistArtSelection.setImageResource(R.drawable.muz_player3)
 
             itemView.setOnClickListener {
-                viewModel.setSelectedAlbumPosition(absoluteAdapterPosition)
                 onPlaylistClick(playlist)
             }
         }

@@ -5,14 +5,13 @@
     android:id="@+id/linearLayout2"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@color/white"
     tools:context="com.example.muzpleer.ui.local.TabLocalFragment">
 
     <com.google.android.material.tabs.TabLayout
         android:id="@+id/tab_layout_local"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:background="@color/colorSecondaryBlack"
+        android:background="?attr/appPanelLight"
         app:layout_constraintBottom_toBottomOf="parent"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintHorizontal_bias="1.0"

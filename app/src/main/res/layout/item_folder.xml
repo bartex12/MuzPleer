@@ -1,8 +1,7 @@
-<androidx.constraintlayout.widget.ConstraintLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<com.example.muzpleer.ui.view.NowPlayingRow xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="72dp"
-    android:background="@drawable/item_list_effects"
     xmlns:tools="http://schemas.android.com/tools"
     >
 
@@ -11,7 +10,7 @@
         android:layout_width="64dp"
         android:layout_height="64dp"
         android:padding="4dp"
-        android:src="@drawable/placeholder2"
+        android:src="@drawable/muz_player3"
         app:layout_constraintBottom_toBottomOf="parent"
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintTop_toTopOf="parent" />
@@ -24,12 +23,13 @@
         android:layout_marginStart="4dp"
         android:layout_marginEnd="4dp"
         app:layout_constraintBottom_toBottomOf="@id/ivFolderIcon"
-        app:layout_constraintEnd_toStartOf="@+id/folder_dragHandle"
+        app:layout_constraintEnd_toStartOf="@id/eqFolder"
         app:layout_constraintStart_toEndOf="@id/ivFolderIcon"
         app:layout_constraintTop_toTopOf="@id/ivFolderIcon">
 
         <TextView
             android:id="@+id/tvFolderName"
+            android:tag="nowPlayingTitle"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:ellipsize="end"
@@ -37,7 +37,7 @@
             android:textSize="16sp"
             android:textStyle="bold"
             android:text="Название папки  может быть длинным и даже очень длинным и занимать две строки"
-            android:textColor="@color/song_text_color"
+            android:textColor="@color/white"
             app:layout_constraintEnd_toEndOf="parent"
             app:layout_constraintStart_toStartOf="parent"
             app:layout_constraintTop_toTopOf="parent"/>
@@ -61,17 +61,6 @@
                 android:textColor="@color/whisper"
                 android:textAppearance="@style/TextAppearance.AppCompat.Caption"/>
 
-            <TextView
-                android:id="@+id/tvFolderPath"
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_marginStart="8dp"
-                android:layout_weight="1"
-                android:ellipsize="end"
-                android:maxLines="1"
-                android:textColor="@color/whisper"
-                android:text="Очень длинный путь к папке с музыкой в несколько уровней вложенности"
-                android:textAppearance="@style/TextAppearance.AppCompat.Caption"/>
         </LinearLayout>
     </androidx.constraintlayout.widget.ConstraintLayout>
 
@@ -86,13 +75,26 @@
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintTop_toTopOf="parent" />
 
+    <!-- Эквалайзер: виден, когда играет трек из этого элемента -->
+    <com.example.muzpleer.ui.view.EqualizerView
+        android:id="@+id/eqFolder"
+        android:layout_width="22dp"
+        android:layout_height="20dp"
+        android:layout_marginEnd="8dp"
+        android:tag="nowPlayingEqualizer"
+        android:visibility="gone"
+        app:layout_constraintBottom_toBottomOf="parent"
+        app:layout_constraintEnd_toStartOf="@id/folder_dragHandle"
+        app:layout_constraintTop_toTopOf="parent" />
+
     <ImageView
         android:id="@+id/folder_dragHandle"
         android:layout_width="24dp"
         android:layout_height="24dp"
         android:layout_marginEnd="8dp"
         android:visibility="gone"
-        android:src="@drawable/up_down7"
+        android:src="@drawable/ic_drag_handle_24"
+        android:tint="?attr/appAccent"
         app:layout_constraintBottom_toBottomOf="@id/ivFolderIcon"
         app:layout_constraintEnd_toStartOf="@id/folder_menu_button"
         app:layout_constraintTop_toTopOf="@id/ivFolderIcon"
@@ -102,9 +104,9 @@
     <View
         android:layout_width="0dp"
         android:layout_height="2dp"
-        android:background="@color/colorPrimaryBlack"
+        android:background="?attr/appPanel"
         app:layout_constraintBottom_toBottomOf="parent"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent"/>
 
-</androidx.constraintlayout.widget.ConstraintLayout>
+</com.example.muzpleer.ui.view.NowPlayingRow>

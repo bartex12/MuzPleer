@@ -12,6 +12,9 @@ import com.example.muzpleer.model.Playlist
 import com.example.muzpleer.model.Song
 import com.example.muzpleer.repository.PlaylistRepository
 import com.example.muzpleer.ui.local.helper.IPreferenceHelper
+import com.example.muzpleer.util.SongSortField
+import com.example.muzpleer.util.sortSongsBy
+import com.example.muzpleer.util.sortItemsBy
 import com.example.muzpleer.util.UserMessenger
 import com.example.muzpleer.util.isExistingLocalFile
 import com.example.muzpleer.util.saveDefaultCoverToCache
@@ -45,6 +48,24 @@ class PlaylistsViewModel(
     private val _currentFilteredPlaylistSongs = MutableLiveData<List<Song>?>()  //отфильтрованный поиском список песен конкретного плейлиста
     val currentFilteredPlaylistSongs: LiveData<List<Song>?> = _currentFilteredPlaylistSongs
 
+    //идентификаторы плейлистов, в которых лежит играющий трек (для подсветки в списке плейлистов)
+    private val _playlistIdsWithSong = MutableLiveData<Set<Long>>(emptySet())
+    val playlistIdsWithSong: LiveData<Set<Long>> = _playlistIdsWithSong
+
+    fun refreshPlaylistsWithSong(songId: Long?) {
+        if (songId == null) {
+            _playlistIdsWithSong.value = emptySet()
+            return
+        }
+        viewModelScope.launch {
+            try {
+                _playlistIdsWithSong.value = playlistRepository.getPlaylistIdsForSong(songId).toSet()
+            } catch (e: Exception) {
+                Log.d(TAG, "PlaylistsViewModel refreshPlaylistsWithSong error = ${e.message}")
+            }
+        }
+    }
+
     internal fun filterPlaylists(query: String) {
         //данные ещё не загружены: фильтровать нечего, пустой результат принимался за "список пуст"
         if (playlists.value == null) return
@@ -54,6 +75,49 @@ class PlaylistsViewModel(
     internal fun filterPlaylistSongs(query: String) {
         _currentFilteredPlaylistSongs.value = (currentPlaylistSongs.value ?: listOf()).filterSongsByQuery(query)
     }
+
+    //сортировка списка плейлистов: «Без сортировки» - свой порядок, заданный перетаскиванием
+    var sortField = SongSortField.NONE
+        private set
+    var sortAscending = true
+        private set
+
+    fun setSort(field: SongSortField, ascending: Boolean) {
+        sortField = field
+        sortAscending = ascending
+        _filteredPlaylists.value = _filteredPlaylists.value  //тот же список заново: экран пересортирует его
+    }
+
+    //сортировка треков внутри открытого плейлиста: «Без сортировки» - порядок плейлиста, заданный перетаскиванием
+    var songSortField = SongSortField.NONE
+        private set
+    var songSortAscending = true
+        private set
+    private var songSortPlaylistId = -1L  //для какого плейлиста действует сортировка
+
+    fun setSongSort(playlistId: Long, field: SongSortField, ascending: Boolean) {
+        songSortPlaylistId = playlistId
+        songSortField = field
+        songSortAscending = ascending
+        _currentFilteredPlaylistSongs.value = _currentFilteredPlaylistSongs.value  //тот же список заново: экран пересортирует его
+    }
+
+    /** При открытии другого плейлиста сортировка сбрасывается на «Без сортировки». */
+    fun resetSongSortIfOtherPlaylist(playlistId: Long) {
+        if (songSortPlaylistId != playlistId) {
+            songSortPlaylistId = playlistId
+            songSortField = SongSortField.NONE
+            songSortAscending = true
+        }
+    }
+
+    /** Порядок треков плейлиста для показа и воспроизведения; при «Без сортировки» список не меняется. */
+    fun sortSongsForDisplay(list: List<Song>): List<Song> = sortSongsBy(list, songSortField, songSortAscending)
+
+    /** Порядок плейлистов для показа; при «Без сортировки» список не меняется. */
+    fun sortForDisplay(list: List<Playlist>): List<Playlist> = sortItemsBy(
+        list, sortField, sortAscending,
+        { it.playlistName }, { it.playlistSongs.size }, { p -> p.playlistSongs.sumOf { it.duration.coerceAtLeast(0L) } })
 
     fun getPositionPlaylist(): Int{  return helper.getPositionPlaylist() }
 
@@ -401,11 +465,15 @@ class PlaylistsViewModel(
      * Сохраняет обложку плейлиста. Выбранную картинку сначала копируем в память приложения:
      * временный content-URI позже может перестать читаться, и обложка пропадала бы.
      */
-    fun saveCoverPlaylistToDatabase(context: Context, uri: Uri, playlistId: Long) {
+    fun saveCoverPlaylistToDatabase(context: Context, uri: Uri, playlistId: Long, onDone: () -> Unit = {}) {
         Log.d(TAG, "6--- PlaylistsViewModel saveCoverPlaylistToDatabase uri = $uri playlistId = $playlistId")
         viewModelScope.launch {
-            val savedPath = copyCoverOrKeepUri(context, uri, "playlist", playlistId)
-            playlistRepository.updatePlaylistArtUri(playlistId, savedPath)
+            try {
+                val savedPath = copyCoverOrKeepUri(context, uri, "playlist", playlistId)
+                playlistRepository.updatePlaylistArtUri(playlistId, savedPath)
+            } finally {
+                onDone()  //экран закрываем после записи в базу (и при ошибке тоже)
+            }
             loadPlaylists() // Обновляем список
         }
     }

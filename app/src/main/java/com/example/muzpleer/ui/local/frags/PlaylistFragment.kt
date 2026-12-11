@@ -1,9 +1,9 @@
 package com.example.muzpleer.ui.local.frags
 
-import android.app.Dialog
+import com.example.muzpleer.util.accentColor
+import com.example.muzpleer.util.showStripByDefault
+import com.example.muzpleer.util.SongSortField
 import android.os.Bundle
-import android.text.Editable
-import android.text.TextWatcher
 import android.util.Log
 import android.view.LayoutInflater
 import android.view.Menu
@@ -11,17 +11,16 @@ import android.view.MenuInflater
 import android.view.MenuItem
 import android.view.View
 import android.view.ViewGroup
-import android.view.WindowManager
-import android.widget.Button
-import android.widget.TextView
 import androidx.appcompat.widget.SearchView
 import androidx.core.content.ContextCompat
 import androidx.fragment.app.Fragment
 import androidx.navigation.fragment.findNavController
 import androidx.recyclerview.widget.ItemTouchHelper
 import androidx.recyclerview.widget.LinearLayoutManager
+import com.example.muzpleer.util.scrollToPlayingRow
 import androidx.viewpager.widget.ViewPager
 import com.example.muzpleer.R
+import com.example.muzpleer.util.applyStripLabels
 import com.example.muzpleer.databinding.FragmentPlaylistBinding
 import com.example.muzpleer.model.Playlist
 import com.example.muzpleer.ui.local.adapters.PlaylistAdapter
@@ -29,7 +28,6 @@ import com.example.muzpleer.ui.local.adapters.touch.ItemTouchHelperCallback
 import com.example.muzpleer.ui.local.viewmodel.SharedViewModel
 import com.example.muzpleer.ui.local.viewmodel.PlaylistsViewModel
 import com.google.android.material.snackbar.Snackbar
-import com.google.android.material.textfield.TextInputEditText
 import org.koin.androidx.viewmodel.ext.android.activityViewModel
 
 class PlaylistFragment():Fragment() {
@@ -40,6 +38,8 @@ class PlaylistFragment():Fragment() {
     private lateinit var adapter: PlaylistAdapter
     private var isEditMode = false
     private lateinit var itemTouchHelper: ItemTouchHelper
+    private var stripVisible = showStripByDefault()   //по умолчанию как в настройках («Панель с настройками»), после возврата на экран тоже
+    private var eyeItem: MenuItem? = null
     // Флаг, чтобы различать состояния "список пуст изначально" и "ничего не найдено"
     private var isSearchActive = false
 
@@ -96,14 +96,74 @@ class PlaylistFragment():Fragment() {
             showCreatePlaylistDialog()
         }
 
+        //подсветка плейлистов, в которых лежит играющий трек: пересчитываем при смене трека и при изменении плейлистов
+        viewModel.currentSong.observe(viewLifecycleOwner) { song ->
+            playlistsViewModel.refreshPlaylistsWithSong(song?.id)
+        }
+        playlistsViewModel.playlists.observe(viewLifecycleOwner) {
+            playlistsViewModel.refreshPlaylistsWithSong(viewModel.currentSong.value?.id)
+        }
+
         playlistsViewModel.filteredPlaylists.observe(viewLifecycleOwner) { filteredPlaylists ->
             Log.d(TAG,"53 PlaylistFragment onViewCreated filteredPlaylists.observe: filteredPlaylists.size= ${filteredPlaylists.size} ")
             //здесь нельзя делать сортировку, иначе собьётся перемещение папок
-            adapter.playlist = filteredPlaylists  //передаём данные в адаптер
+            adapter.playlist = playlistsViewModel.sortForDisplay(filteredPlaylists)  //передаём данные в адаптер (порядок как выбран в панели сортировки)
+            //значок «К треку» нужен, только если список не помещается на экране
+            binding.stripGoTo.visibility = if (filteredPlaylists.size > 7) View.VISIBLE else View.GONE
 
             // Управляем видимостью в зависимости от состояния
             updateEmptyState(filteredPlaylists)
         }
+
+        setupStrip()
+    }
+
+    //значки полоски под тулбаром: переход к играющему треку, порядок строк, сортировка
+    private fun setupStrip() {
+        androidx.appcompat.widget.TooltipCompat.setTooltipText(binding.stripGoTo, "К играющему треку")
+        androidx.appcompat.widget.TooltipCompat.setTooltipText(binding.stripSort, getString(R.string.strip_sort))
+        binding.stripGoTo.setOnClickListener {
+            //к строке, где играющий трек (она подсвечена эквалайзером)
+            binding.playlistRecyclerView.scrollToPlayingRow(
+                adapter.playlist.indexOfFirst { it.id in (playlistsViewModel.playlistIdsWithSong.value ?: emptySet()) }
+            )
+        }
+        binding.stripEdit.setOnClickListener {
+            //перетаскивание меняет свой порядок: при сортировке переключаемся на «Без сортировки»
+            if (!isEditMode && playlistsViewModel.sortField != SongSortField.NONE) {
+                playlistsViewModel.setSort(SongSortField.NONE, playlistsViewModel.sortAscending)
+                binding.sortPanel.refresh()
+                updateStripIcons()
+            }
+            toggleEditMode()
+        }
+        binding.stripSort.setOnClickListener { binding.sortPanel.toggle() }
+        binding.sortPanel.setAvailable(setOf(SongSortField.NONE, SongSortField.TITLE, SongSortField.COUNT, SongSortField.DURATION))
+        binding.sortPanel.bind({ playlistsViewModel.sortField }, { playlistsViewModel.sortAscending }) { field, asc ->
+            playlistsViewModel.setSort(field, asc)
+            if (field != SongSortField.NONE && isEditMode) toggleEditMode()
+            updateStripIcons()
+        }
+        applyStripState()
+        updateStripIcons()
+    }
+
+    private fun applyStripState() {
+        _binding?.listStrip?.visibility = if (stripVisible) View.VISIBLE else View.GONE
+        _binding?.listStrip?.applyStripLabels()
+        eyeItem?.setIcon(if (stripVisible) R.drawable.ic_visibility_24 else R.drawable.ic_visibility_off_24)
+    }
+
+    //режим правки порядка и включённая сортировка окрашены цветом акцента
+    private fun updateStripIcons() {
+        if (_binding == null) return
+        val white = ContextCompat.getColor(requireContext(), R.color.white)
+        val accent = requireContext().accentColor()
+        binding.stripEdit.imageTintList = android.content.res.ColorStateList.valueOf(if (isEditMode) accent else white)
+        binding.stripSort.imageTintList = android.content.res.ColorStateList.valueOf(
+            if (playlistsViewModel.sortField != SongSortField.NONE) accent else white)
+        androidx.appcompat.widget.TooltipCompat.setTooltipText(
+            binding.stripEdit, if (isEditMode) "Редактирование порядка" else "Редактировать порядок")
     }
 
     /**
@@ -143,10 +203,14 @@ class PlaylistFragment():Fragment() {
 
     override fun onResume() {
         super.onResume()
+        //после настроек и других экранов панель снова по настройке
+        stripVisible = showStripByDefault()
+        applyStripState()
         // Сбрасываем режим редактирования при возвращении
         resetEditModeOnStart()
         // Обновляем меню
         requireActivity().invalidateOptionsMenu()
+        updateStripIcons()
     }
 
     //запоминаем  позицию списка, на которой сделан клик - на случай поворота экрана
@@ -155,6 +219,10 @@ class PlaylistFragment():Fragment() {
 
         // Сбрасываем режим редактирования при уходе
         resetEditModeOnPause()
+        //полоска со значками при уходе с экрана снова видна, панель сортировки убрана
+        stripVisible = showStripByDefault()
+        applyStripState()
+        binding.sortPanel.hide(false)
 
         //определяем первую видимую позицию
         val manager = binding.playlistRecyclerView.layoutManager as LinearLayoutManager
@@ -179,7 +247,9 @@ class PlaylistFragment():Fragment() {
     }
 
     override fun onCreateOptionsMenu(menu: Menu, inflater: MenuInflater) {
-        inflater.inflate(R.menu.menu_other, menu)
+        inflater.inflate(R.menu.menu_strip_search, menu)
+        eyeItem = menu.findItem(R.id.action_toggle_strip)
+        applyStripState()
 
         val searchItem: MenuItem = menu.findItem(R.id.search_toolbar_other)
         val searchView =searchItem.actionView as SearchView
@@ -203,7 +273,11 @@ class PlaylistFragment():Fragment() {
 
         // Сбрасываем флаг поиска при закрытии SearchView
         searchItem.setOnActionExpandListener(object : MenuItem.OnActionExpandListener {
-            override fun onMenuItemActionExpand(item: MenuItem): Boolean = true
+            override fun onMenuItemActionExpand(item: MenuItem): Boolean {
+                //клавиатура закрыла бы выдвинутую панель сортировки и список: панель убираем
+                if (_binding != null) binding.sortPanel.hide()
+                return true
+            }
 
             override fun onMenuItemActionCollapse(item: MenuItem): Boolean {
                 isSearchActive = false
@@ -214,29 +288,12 @@ class PlaylistFragment():Fragment() {
         super.onCreateOptionsMenu(menu, inflater)
     }
 
-    override fun onPrepareOptionsMenu(menu: Menu) {
-        super.onPrepareOptionsMenu(menu)
-        menu.findItem(R.id.action_go_to_song).isVisible =false
-
-        // Настраиваем кнопку редактирования
-        val editItem = menu.findItem(R.id.action_edit_order)
-        // Меняем текст
-        editItem.title = if (isEditMode) "Готово" else "Редактировать порядок"
-
-        // Меняем цвет в зависимости от режима
-        val color = if (isEditMode) {
-            ContextCompat.getColor(requireContext(), R.color.colorSecondaryBlue)
-        } else {
-            ContextCompat.getColor(requireContext(), R.color.white)
-        }
-        editItem?.icon?.setTint(color)
-    }
-
     override fun onOptionsItemSelected(item: MenuItem): Boolean {
         when(item.itemId){
-            R.id.action_edit_order -> {
-                toggleEditMode()
-                true
+            R.id.action_toggle_strip -> {
+                stripVisible = !stripVisible
+                applyStripState()
+                return true
             }
         }
         return super.onOptionsItemSelected(item)
@@ -274,8 +331,7 @@ class PlaylistFragment():Fragment() {
             itemTouchHelper.attachToRecyclerView(null) // Отключаем перетаскивание
         }
 
-        // Обновляем меню
-        activity?.invalidateOptionsMenu()
+        updateStripIcons()
     }
 
     private fun showEditModeHint() {
@@ -286,53 +342,10 @@ class PlaylistFragment():Fragment() {
     }
 
     private fun showCreatePlaylistDialog() {
-        val dialog = Dialog(requireContext()).apply {
-            setContentView(R.layout.dialog_create_playlist)
-            window?.setBackgroundDrawableResource(android.R.color.transparent)
-            window?.setLayout(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT
-            )
+        //после создания список обновится сам через observer filteredPlaylists
+        com.example.muzpleer.util.showCreatePlaylistDialog(requireContext()) { name ->
+            playlistsViewModel.createPlaylist(name)
         }
-        // Находим все элементы
-        val editText = dialog.findViewById<TextInputEditText>(R.id.etPlaylistName)
-        val charCount = dialog.findViewById<TextView>(R.id.tvCharCount) // Вот эта переменная!
-        val btnCreate = dialog.findViewById<Button>(R.id.btnCreate)
-        val btnCancel = dialog.findViewById<Button>(R.id.btnCancel)
-
-        // Счетчик символов
-        editText?.addTextChangedListener(object : TextWatcher {
-            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
-            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
-            override fun afterTextChanged(s: Editable?) {
-                charCount?.text = "${s?.length ?: 0}/50"
-            }
-        })
-
-        btnCreate.setOnClickListener {
-            val name=editText.text.toString().trim()
-            if (name.isNotEmpty()) {
-                playlistsViewModel.createPlaylist(name){
-                    // После создания плейлиста состояние обновится автоматически
-                    // через observer filteredPlaylists
-                    //binding.emptyImageViewPlaylists.visibility =  View.GONE
-                    //binding.tvEmptyPlaylists.visibility = View.GONE
-                }
-                dialog.dismiss()
-            } else {
-                editText.error="Введите название плейлиста"
-            }
-        }
-
-        btnCancel?.setOnClickListener {
-            dialog.dismiss()
-        }
-
-        // Показать клавиатуру при открытии
-        editText?.requestFocus()
-        dialog.window?.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_VISIBLE)
-
-        dialog.show()
     }
 
 }

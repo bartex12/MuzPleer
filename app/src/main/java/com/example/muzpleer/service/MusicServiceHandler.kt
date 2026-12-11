@@ -7,7 +7,6 @@ import android.graphics.BitmapFactory
 import android.net.Uri
 import android.util.Log
 import android.widget.Toast
-import androidx.core.content.ContextCompat
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
@@ -54,6 +53,11 @@ class MusicServiceHandler(
             if (value) applyNewShuffleOrder()
             player.shuffleModeEnabled = value
         }
+
+    /** Скорость воспроизведения (1.0 - обычная); высота звука не меняется. Действует на все треки, пока приложение запущено. */
+    var playbackSpeed: Float
+        get() = player.playbackParameters.speed
+        set(value) { player.setPlaybackSpeed(value) }
 
     /** Новый случайный порядок: текущая песня первая, остальные в случайном порядке. */
     private fun applyNewShuffleOrder() {

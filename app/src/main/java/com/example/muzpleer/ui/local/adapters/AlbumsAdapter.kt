@@ -32,6 +32,7 @@ import com.example.muzpleer.ui.local.frags.CoverChangeLevelFragment.LevelType
 import com.example.muzpleer.ui.local.viewmodel.SharedViewModel
 import com.example.muzpleer.ui.local.viewmodel.AlbumsViewModel
 import com.example.muzpleer.util.getTracksCountString
+import com.example.muzpleer.util.formatTotalDuration
 import com.example.muzpleer.util.isContentProviderUri
 import com.example.muzpleer.util.isContentProviderUriPicker
 import java.io.File
@@ -67,10 +68,11 @@ class AlbumsAdapter(
 
     override fun onBindViewHolder(holder: AlbumViewHolder, position: Int) {
         holder.bind(albums[position])
-        // Следим за изменениями выбранной позиции
-        viewModel.selectedAlbumPosition
-            .observe(holder.itemView.context as LifecycleOwner) { selectedPos ->
-                holder.itemView.isSelected = position == selectedPos
+        //подсвечиваем альбом, в который входит играющий трек
+        viewModel.currentSong
+            .observe(holder.itemView.context as LifecycleOwner) { song ->
+                holder.itemView.isSelected = song != null && position < albums.size &&
+                        albums[position].albumId == song.albumId
             }
     }
 
@@ -83,7 +85,8 @@ class AlbumsAdapter(
         fun bind(album: Album) {
             binding.albumTitle.text = album.title
             binding.albumArtist.text = album.artist
-            binding.tracksCount.text = getTracksCountString( album.songs.size)
+            binding.tracksCount.text = getTracksCountString(album.songs.size) + " " +
+                album.songs.sumOf { it.duration.coerceAtLeast(0L) }.formatTotalDuration()
 
             album.artworkUri?.takeIf { it.toString().isNotBlank() }?.let{artUri->
                 // Загружаем изображение
@@ -119,7 +122,6 @@ class AlbumsAdapter(
             }
 
             itemView.setOnClickListener {
-                viewModel.setSelectedAlbumPosition(absoluteAdapterPosition)
                 onAlbumClick(album)
             }
 
@@ -172,23 +174,6 @@ class AlbumsAdapter(
 
         popup.showAsDropDown(view, 0, - popupView.measuredHeight)
     }
-
-//    private fun showPopupMenu2(view: View, album: Album) {
-//        val context = view.context
-//        val popup = PopupMenu(context, view)
-//        popup.menuInflater.inflate(R.menu.level_item_menu, popup.menu)
-//
-//        popup.setOnMenuItemClickListener { menuItem ->
-//            when (menuItem.itemId) {
-//                R.id.action_change_cover_level -> {  //изменить обложку плейлиста
-//                    navigateToChangeLevelCover(view, album)
-//                    true
-//                }
-//                else -> false
-//            }
-//        }
-//        popup.show()
-//    }
 
     private fun navigateToChangeLevelCover(view: View,  album: Album) {
         Log.d(TAG, "-=- AlbumsAdapter navigateToChangeLevelCover: " +

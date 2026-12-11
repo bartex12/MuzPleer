@@ -4,7 +4,6 @@
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@drawable/item_list_effects_up_revert"
     android:id="@+id/player_container">
 
     <!-- Верхняя панель: назад | очередь | Песня | Текст песни | меню -->
@@ -134,7 +133,7 @@
         android:layout_height="0dp"
         android:layout_marginTop="16dp"
         android:scaleType="fitCenter"
-        android:src="@drawable/muz_player2"
+        android:src="@drawable/muz_player3"
         app:layout_constraintVertical_chainStyle="packed"
         app:layout_constraintVertical_bias="0.35"
         app:layout_constraintBottom_toTopOf="@+id/tv_title"
@@ -185,16 +184,41 @@
         app:layout_constraintBottom_toBottomOf="parent"
         app:layout_constraintTop_toBottomOf="@id/tv_title" />
 
-
         </androidx.constraintlayout.widget.ConstraintLayout>
 
-        <androidx.recyclerview.widget.RecyclerView
-            android:id="@+id/rvQueue"
+        <LinearLayout
+            android:id="@+id/pageQueue"
             android:layout_width="match_parent"
             android:layout_height="match_parent"
-            android:clipToPadding="false"
-            android:paddingBottom="8dp"
-            android:visibility="gone" />
+            android:orientation="vertical"
+            android:visibility="gone">
+
+            <!-- Белая черта под вкладками и подсказка -->
+            <View
+                android:layout_width="match_parent"
+                android:layout_height="1dp"
+                android:background="#99FFFFFF" />
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:paddingStart="16dp"
+                android:paddingTop="8dp"
+                android:paddingEnd="16dp"
+                android:paddingBottom="4dp"
+                android:text="Перетаскивайте треки для изменения порядка"
+                android:textAlignment="center"
+                android:textColor="@color/secondary_text"
+                android:textSize="13sp" />
+
+            <androidx.recyclerview.widget.RecyclerView
+                android:id="@+id/rvQueue"
+                android:layout_width="match_parent"
+                android:layout_height="0dp"
+                android:layout_weight="1"
+                android:clipToPadding="false"
+                android:paddingBottom="8dp" />
+        </LinearLayout>
 
         <LinearLayout
             android:id="@+id/pageLyrics"
@@ -202,6 +226,12 @@
             android:layout_height="match_parent"
             android:orientation="vertical"
             android:visibility="gone">
+
+            <!-- Белая черта: отделяет заголовок страницы от вкладок -->
+            <View
+                android:layout_width="match_parent"
+                android:layout_height="1dp"
+                android:background="#99FFFFFF" />
 
             <LinearLayout
                 android:layout_width="match_parent"
@@ -213,10 +243,23 @@
                 android:gravity="center_vertical"
                 android:orientation="horizontal">
 
-                <!-- пустое место слева, чтобы название оставалось по центру -->
-                <View
+                <ImageButton
+                    android:id="@+id/btnLyricsCancel"
                     android:layout_width="48dp"
-                    android:layout_height="48dp" />
+                    android:layout_height="48dp"
+                    android:background="?attr/selectableItemBackgroundBorderless"
+                    android:contentDescription="Отмена"
+                    android:src="@drawable/ic_lyrics_close"
+                    android:visibility="gone" />
+
+                <ImageButton
+                    android:id="@+id/btnLyricsShare"
+                    android:layout_width="48dp"
+                    android:layout_height="48dp"
+                    android:background="?attr/selectableItemBackgroundBorderless"
+                    android:contentDescription="Поделиться текстом"
+                    android:src="@drawable/outline_share_24"
+                    app:tint="@color/white" />
 
                 <TextView
                     android:id="@+id/tvLyricsTitle"
@@ -231,6 +274,24 @@
                     android:textStyle="bold" />
 
                 <ImageButton
+                    android:id="@+id/btnLyricsSave"
+                    android:layout_width="48dp"
+                    android:layout_height="48dp"
+                    android:background="?attr/selectableItemBackgroundBorderless"
+                    android:contentDescription="Сохранить"
+                    android:src="@drawable/ic_lyrics_check"
+                    android:visibility="gone" />
+
+                <ImageButton
+                    android:id="@+id/btnLyricsEdit"
+                    android:layout_width="48dp"
+                    android:layout_height="48dp"
+                    android:background="?attr/selectableItemBackgroundBorderless"
+                    android:contentDescription="Править текст"
+                    android:src="@drawable/outline_edit_square_24"
+                    app:tint="@color/white" />
+
+                <ImageButton
                     android:id="@+id/btnLyricsFont"
                     android:layout_width="48dp"
                     android:layout_height="48dp"
@@ -239,6 +300,7 @@
                     android:src="@drawable/ic_pl_settings"
                     android:visibility="invisible" />
             </LinearLayout>
+
 
             <ScrollView
                 android:id="@+id/lyricsScroll"
@@ -260,6 +322,25 @@
                     android:textIsSelectable="true"
                     android:textSize="20sp" />
             </ScrollView>
+
+            <!-- Режим правки текста -->
+            <EditText
+                android:id="@+id/etLyrics"
+                android:layout_width="match_parent"
+                android:layout_height="0dp"
+                android:layout_weight="1"
+                android:layout_marginStart="16dp"
+                android:layout_marginEnd="16dp"
+                android:background="@android:color/transparent"
+                android:gravity="top|start"
+                android:hint="Вставьте или введите текст песни"
+                android:importantForAutofill="no"
+                android:inputType="textMultiLine|textCapSentences"
+                android:textColor="@color/white"
+                android:textColorHint="#99FFFFFF"
+                android:textSize="18sp"
+                android:visibility="gone" />
+
         </LinearLayout>
     </FrameLayout>
 
@@ -272,6 +353,82 @@
         android:paddingBottom="24dp"
         app:layout_constraintBottom_toBottomOf="parent">
 
+        <!-- Значки над перемоткой: эквалайзер, избранное, перемешивание, таймер, скорость, громкость -->
+        <LinearLayout
+            android:id="@+id/iconsRow"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="12dp"
+            android:layout_marginEnd="12dp"
+            android:orientation="horizontal">
+
+        <ImageView
+            android:id="@+id/btnPlayerEqualizer"
+            android:layout_width="0dp"
+            android:layout_height="44dp"
+            android:layout_weight="1"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:contentDescription="Эквалайзер"
+            android:padding="10dp" />
+        <ImageView
+            android:id="@+id/btnPlayerFavorite"
+            android:layout_width="0dp"
+            android:layout_height="44dp"
+            android:layout_weight="1"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:contentDescription="Избранное"
+            android:padding="10dp" />
+        <ImageView
+            android:id="@+id/btnPlayerShuffle"
+            android:layout_width="0dp"
+            android:layout_height="44dp"
+            android:layout_weight="1"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:contentDescription="Перемешивание"
+            android:padding="10dp" />
+        <ImageView
+            android:id="@+id/btnPlayerTimer"
+            android:layout_width="0dp"
+            android:layout_height="44dp"
+            android:layout_weight="1"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:contentDescription="Таймер остановки"
+            android:padding="10dp" />
+        <FrameLayout
+            android:id="@+id/btnPlayerSpeed"
+            android:layout_width="0dp"
+            android:layout_height="44dp"
+            android:layout_weight="1"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:contentDescription="Скорость воспроизведения">
+
+            <ImageView
+                android:id="@+id/ivPlayerSpeed"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:padding="10dp"
+                android:src="@drawable/ic_speed_24" />
+
+            <!-- Вместо значка показывается выбранная скорость, если она не 1,0 -->
+            <TextView
+                android:id="@+id/tvPlayerSpeed"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_gravity="center"
+                android:textSize="11sp"
+                android:textStyle="bold"
+                android:visibility="gone" />
+        </FrameLayout>
+        <ImageView
+            android:id="@+id/btnPlayerVolume"
+            android:layout_width="0dp"
+            android:layout_height="44dp"
+            android:layout_weight="1"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:contentDescription="Громкость"
+            android:padding="10dp" />
+        </LinearLayout>
+
     <SeekBar
         android:id="@+id/seekBar"
         android:layout_width="match_parent"
@@ -279,8 +436,8 @@
         android:layout_marginStart="24dp"
         android:layout_marginTop="8dp"
         android:layout_marginEnd="24dp"
-        android:progressTint="@color/colorSecondaryBlue"
-        android:thumbTint="@color/colorSecondaryBlue" />
+        android:progressTint="?attr/appAccent"
+        android:thumbTint="?attr/appAccent" />
 
 
         <FrameLayout
@@ -458,7 +615,7 @@
         android:id="@+id/previousButton"
         android:layout_width="72dp"
         android:layout_height="72dp"
-        android:padding="12dp"
+        android:padding="14dp"
         android:layout_marginStart="32dp"
         android:layout_marginEnd="16dp"
         android:background="?attr/selectableItemBackgroundBorderless"
@@ -477,7 +634,7 @@
         android:layout_marginEnd="16dp"
         android:background="?attr/selectableItemBackgroundBorderless"
         android:scaleType="fitCenter"
-        android:src="@drawable/ic_play_white"
+        android:src="@drawable/ic_play_accent"
         app:layout_constraintEnd_toStartOf="@+id/rewindForwardButton"
         app:layout_constraintStart_toEndOf="@+id/rewindBackButton"
         app:layout_constraintTop_toTopOf="parent"
@@ -488,7 +645,7 @@
         android:id="@+id/nextButton"
         android:layout_width="72dp"
         android:layout_height="72dp"
-        android:padding="12dp"
+        android:padding="14dp"
         android:layout_marginStart="16dp"
         android:layout_marginEnd="32dp"
         android:background="?attr/selectableItemBackgroundBorderless"

@@ -33,6 +33,7 @@ import com.example.muzpleer.ui.local.viewmodel.SharedViewModel
 import com.example.muzpleer.ui.local.viewmodel.ArtistsViewModel
 import com.example.muzpleer.util.getAlbumsCountString
 import com.example.muzpleer.util.getTracksCountString
+import com.example.muzpleer.util.formatTotalDuration
 import com.example.muzpleer.util.isContentProviderUri
 import com.example.muzpleer.util.isContentProviderUriPicker
 import java.io.File
@@ -72,10 +73,11 @@ class ArtistsAdapter(
     ) {
         holder.bind(artists[position])
 
-        // Следим за изменениями выбранной позиции
-        viewModel.selectedArtistPosition
-            .observe(holder.itemView.context as LifecycleOwner) { selectedPos ->
-                holder.itemView.isSelected = position == selectedPos
+        //подсвечиваем исполителя, песни которого включают играющий трек
+        viewModel.currentSong
+            .observe(holder.itemView.context as LifecycleOwner) { song ->
+                holder.itemView.isSelected = song != null && position < artists.size &&
+                        artists[position].songs.any { it.id == song.id }
             }
     }
 
@@ -92,6 +94,8 @@ class ArtistsAdapter(
             binding.tvTracksCount.text =buildString {
                 append("${getAlbumsCountString(artist.albums.size)}, ")
                 append(getTracksCountString(artist.songs.size))
+                append(", ")
+                append(artist.songs.sumOf { it.duration.coerceAtLeast(0L) }.formatTotalDuration())
             }
 
             artist.artworkUri?.takeIf { it.toString().isNotBlank() }?.let{artUri->
@@ -131,7 +135,6 @@ class ArtistsAdapter(
             }
 
             binding.root.setOnClickListener {
-                viewModel.setSelectedArtistPosition(absoluteAdapterPosition)
                 onItemClick(artist)
             }
 
@@ -184,23 +187,6 @@ class ArtistsAdapter(
 
         popup.showAsDropDown(view, 0, - popupView.measuredHeight)
     }
-
-//    private fun showPopupMenu(view: View, artist: Artist) {
-//        val context = view.context
-//        val popup = PopupMenu(context, view)
-//        popup.menuInflater.inflate(R.menu.level_item_menu, popup.menu)
-//
-//        popup.setOnMenuItemClickListener { menuItem ->
-//            when (menuItem.itemId) {
-//                R.id.action_change_cover_level -> {  //изменить обложку плейлиста
-//                    navigateToChangeLevelCover(view, artist)
-//                    true
-//                }
-//                else -> false
-//            }
-//        }
-//        popup.show()
-//    }
 
     private fun navigateToChangeLevelCover(view: View,  artist: Artist) {
         Log.d(TAG, "-=- ArtistsAdapter navigateToChangeLevelCover: " +

@@ -5,8 +5,7 @@
     xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:padding="8dp"
-    android:background="@drawable/item_list_effects">
+    android:padding="8dp">
 
     <CheckBox
         android:id="@+id/checkbox"
@@ -25,7 +24,7 @@
         android:layout_height="48dp"
         android:layout_marginStart="4dp"
         android:scaleType="centerCrop"
-        android:src="@drawable/muz_player5"
+        android:src="@drawable/muz_player3"
         app:layout_constraintBottom_toBottomOf="parent"
         app:layout_constraintStart_toEndOf="@id/checkbox"
         app:layout_constraintTop_toTopOf="parent" />

@@ -1,6 +1,11 @@
 package com.example.muzpleer.util
 
+import android.content.Context
 import android.net.Uri
+import android.provider.MediaStore
+import android.widget.Toast
+import androidx.recyclerview.widget.LinearLayoutManager
+import androidx.recyclerview.widget.RecyclerView
 import com.example.muzpleer.model.Album
 import com.example.muzpleer.model.Artist
 import com.example.muzpleer.model.Folder
@@ -133,5 +138,47 @@ fun getNormalizedPath(uriString: String): String {
         Uri.decode(uriString.substring(7))
     } else {
         uriString
+    }
+}
+
+/** Индекс песни в списке: по id или по нормализованному пути (в разных списках путь записан по-разному). */
+fun List<com.example.muzpleer.model.Song>.indexOfSong(song: com.example.muzpleer.model.Song?): Int {
+    if (song == null) return -1
+    val path = getNormalizedPath(song.mediaUri)
+    return indexOfFirst { it.id == song.id || getNormalizedPath(it.mediaUri) == path }
+}
+
+
+/**
+ * Прокручивает список так, чтобы строка [index] оказалась в поле зрения (чуть ниже верхнего края).
+ * Если строки нет (index < 0) - сообщает, что играющий трек в этом списке не найден.
+ */
+fun RecyclerView.scrollToPlayingRow(index: Int) {
+    if (index < 0) {
+        Toast.makeText(context, "Играющий трек в этом списке не найден", Toast.LENGTH_SHORT).show()
+        return
+    }
+    (layoutManager as? LinearLayoutManager)?.scrollToPositionWithOffset(index, height / 4)
+}
+
+
+/**
+ * Формат файла для экрана «О треке»: расширение и тип из MediaStore, например ".m4a (audio/mp4)".
+ * Если у файла нет расширения (так бывает у файлов из мессенджеров), показывает только тип.
+ */
+fun audioFormatText(context: Context, songId: Long, path: String?): String {
+    val ext = path?.substringAfterLast('/')?.substringAfterLast('.', "")?.lowercase().orEmpty()
+    var mime = ""
+    try {
+        val uri = android.content.ContentUris.withAppendedId(MediaStore.Audio.Media.getContentUri(MediaStore.VOLUME_EXTERNAL), songId)
+        context.contentResolver.query(uri, arrayOf(MediaStore.Audio.Media.MIME_TYPE), null, null, null)?.use {
+            if (it.moveToFirst()) mime = it.getString(0).orEmpty()
+        }
+    } catch (e: Exception) { /* без типа */ }
+    return when {
+        ext.isNotEmpty() && mime.isNotEmpty() -> ".$ext ($mime)"
+        ext.isNotEmpty() -> ".$ext"
+        mime.isNotEmpty() -> "без расширения ($mime)"
+        else -> "Неизвестно"
     }
 }

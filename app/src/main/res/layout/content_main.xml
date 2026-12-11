@@ -23,7 +23,7 @@
         android:id="@+id/player_bottom"
         android:layout_width="match_parent"
         android:layout_height="110dp"
-        android:background="@color/colorPrimaryBlack"
+        android:background="?attr/appPanel"
         app:layout_constraintLeft_toLeftOf="parent"
         app:layout_constraintRight_toRightOf="parent"
         app:layout_constraintTop_toBottomOf="@id/nav_host_fragment_content_main"
@@ -76,13 +76,42 @@
             android:textColor="@color/white"
             app:layout_constraintStart_toEndOf="@id/artwork"
             app:layout_constraintTop_toBottomOf="@id/title"
-            app:layout_constraintEnd_toEndOf="parent"/>
+            app:layout_constraintEnd_toStartOf="@id/timerBadge"/>
+
+        <!-- Таймер остановки: значок и время остановки, виден только пока таймер идёт -->
+        <LinearLayout
+            android:id="@+id/timerBadge"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginEnd="8dp"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:visibility="gone"
+            app:layout_constraintEnd_toEndOf="parent"
+            app:layout_constraintTop_toTopOf="@id/artist"
+            app:layout_constraintBottom_toBottomOf="@id/artist">
+
+            <ImageView
+                android:layout_width="14dp"
+                android:layout_height="14dp"
+                android:contentDescription="@null"
+                android:src="@drawable/ic_timer_24"
+                app:tint="?attr/appAccent" />
+
+            <TextView
+                android:id="@+id/timerBadgeText"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="3dp"
+                android:textColor="@color/white"
+                android:textSize="11sp" />
+        </LinearLayout>
 
         <ImageButton
             android:id="@+id/previous"
-            android:layout_width="40dp"
-            android:layout_height="40dp"
-            android:padding="8dp"
+            android:layout_width="44dp"
+            android:layout_height="44dp"
+            android:padding="9dp"
             android:layout_marginStart="48dp"
             android:background="?attr/selectableItemBackgroundBorderless"
             android:scaleType="fitCenter"
@@ -99,7 +128,7 @@
             android:background="?attr/selectableItemBackgroundBorderless"
             android:contentDescription="playPause"
             android:scaleType="fitCenter"
-            android:src="@drawable/ic_play_white"
+            android:src="@drawable/ic_play_accent"
             app:layout_constraintBottom_toBottomOf="parent"
             app:layout_constraintEnd_toEndOf="parent"
             app:layout_constraintStart_toEndOf="@+id/artwork"
@@ -107,9 +136,9 @@
 
         <ImageButton
             android:id="@+id/next"
-            android:layout_width="40dp"
-            android:layout_height="40dp"
-            android:padding="8dp"
+            android:layout_width="44dp"
+            android:layout_height="44dp"
+            android:padding="9dp"
             android:layout_marginEnd="48dp"
             android:background="?attr/selectableItemBackgroundBorderless"
             android:scaleType="fitCenter"
@@ -148,6 +177,8 @@
             android:id="@+id/seekBar_main"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
+            android:progressTint="?attr/appAccent"
+            android:thumbTint="?attr/appAccent"
             app:layout_constraintEnd_toStartOf="@id/tv_total_time_main"
             app:layout_constraintStart_toEndOf="@id/tv_current_time_main"
             app:layout_constraintTop_toBottomOf="@id/artist"/>

@@ -4,8 +4,7 @@
     xmlns:app="http://schemas.android.com/apk/res-auto"
     xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
-    android:layout_height="72dp"
-    android:background="@drawable/item_list_effects">
+    android:layout_height="72dp">
 
     <!-- Обложка альбома -->
     <ImageView
@@ -13,7 +12,7 @@
         android:layout_width="64dp"
         android:layout_height="64dp"
         android:scaleType="centerCrop"
-        android:src="@drawable/muz_player2"
+        android:src="@drawable/muz_player3"
         android:padding="4dp"
         android:contentDescription="@string/album_art_description"
         app:layout_constraintStart_toStartOf="parent"
@@ -55,7 +54,7 @@
         android:id="@+id/view"
         android:layout_width="0dp"
         android:layout_height="2dp"
-        android:background="@color/colorPrimaryBlack"
+        android:background="?attr/appPanel"
         app:layout_constraintBottom_toBottomOf="parent"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent"
