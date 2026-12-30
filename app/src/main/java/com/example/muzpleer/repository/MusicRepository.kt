@@ -68,7 +68,7 @@ class MusicRepository(
             DuplicateFinder.hiddenIds(context, songDao.getReferencedIds().toSet())
         }
 
-        val selection = "${MediaStore.Audio.Media.IS_MUSIC} != 0"
+        val selection = DuplicateFinder.MUSIC_SELECTION
         val sortOrder = "${MediaStore.Audio.Media.TITLE} ASC"
 
         context.contentResolver.query(

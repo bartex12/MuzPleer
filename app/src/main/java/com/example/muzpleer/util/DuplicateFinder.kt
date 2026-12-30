@@ -12,6 +12,17 @@ import java.io.File
  * скачан несколько раз: «Билет.mp3», «Билет (1).mp3»). Дубль - тот же размер и то же название.
  */
 object DuplicateFinder {
+    /**
+     * Какие записи MediaStore считаем музыкой. IS_MUSIC = NULL у файлов, которые система ещё не просканировала
+     * (только что скопированы, перетащены в эмулятор): их тоже показываем, но рингтоны, будильники,
+     * уведомления и подкасты отсекаем (IS NOT 1 корректно работает и с NULL).
+     */
+    val MUSIC_SELECTION = "(${MediaStore.Audio.Media.IS_MUSIC} != 0 OR ${MediaStore.Audio.Media.IS_MUSIC} IS NULL)" +
+        " AND ${MediaStore.Audio.Media.IS_RINGTONE} IS NOT 1" +
+        " AND ${MediaStore.Audio.Media.IS_ALARM} IS NOT 1" +
+        " AND ${MediaStore.Audio.Media.IS_NOTIFICATION} IS NOT 1" +
+        " AND ${MediaStore.Audio.Media.IS_PODCAST} IS NOT 1"
+
     private const val TAG = "33333"
 
     data class Item(
@@ -50,7 +61,7 @@ object DuplicateFinder {
                     MediaStore.Audio.Media.ARTIST, MediaStore.Audio.Media.SIZE, MediaStore.Audio.Media.DURATION,
                     MediaStore.Audio.Media.DATE_ADDED
                 ),
-                "${MediaStore.Audio.Media.IS_MUSIC} != 0", null, null
+                MUSIC_SELECTION, null, null
             )?.use { c ->
                 while (c.moveToNext()) {
                     val id = c.getLong(0)
