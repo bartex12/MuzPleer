@@ -346,7 +346,8 @@ class FavoritesAdapter(
     fun shareSong(context:Context, song: Song) {
         try {
             // Создаем URI для файла
-            val file = File(song.mediaUri)
+            //в списке плейлиста путь записан как file:///..., в остальных списках - обычный путь
+            val file = File(getNormalizedPath(song.mediaUri))
             val uri = FileProvider.getUriForFile(
                 context,
                 "${context.packageName}.fileprovider",

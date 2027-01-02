@@ -12,7 +12,8 @@ import java.io.File
 /** Отправить файл песни в другое приложение (то же, что пункт «Поделиться» в меню строки песни). */
 fun shareSong(context: Context, song: Song) {
     try {
-        val file = File(song.mediaUri)
+        //в списке плейлиста путь записан как file:///..., в остальных списках - обычный путь
+        val file = File(getNormalizedPath(song.mediaUri))
         val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
 
         val shareIntent = Intent().apply {
