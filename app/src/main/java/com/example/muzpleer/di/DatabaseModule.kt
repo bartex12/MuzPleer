@@ -1,5 +1,6 @@
 package com.example.muzpleer.di
 
+import com.example.muzpleer.backup.DataBackupManager
 import com.example.muzpleer.repository.AlbumRepository
 import com.example.muzpleer.repository.ArtistRepository
 import com.example.muzpleer.repository.FavoriteRepository
@@ -40,5 +41,8 @@ val databaseModule = module {
     single<FavoriteRepository> { FavoriteRepository(get(), get(), get()) }
     single { LyricsRepository(get(), get()) }
     single<PlaylistRepository> { PlaylistRepository(get(), get(), get()) }
+
+    // Перенос плейлистов и избранного в файл и обратно
+    single { DataBackupManager(get(), get(), get(), get(), get()) }
 
 }
