@@ -27,6 +27,16 @@
     <View style="@style/PopupMenuDivider" />
 
     <TextView
+        android:id="@+id/itemAddSongToOtherPlaylist"
+        style="@style/PopupMenuItem"
+        android:text="Добавить трек в другой плейлист"
+        android:drawablePadding="12dp"
+        app:drawableStartCompat="@drawable/outline_playlist_add_24"
+        app:drawableTint="@color/white"/>
+
+    <View style="@style/PopupMenuDivider" />
+
+    <TextView
         android:id="@+id/itemRemoveSongFromPlaylist"
         style="@style/PopupMenuItem"
         android:text="Удалить трек из плейлиста"

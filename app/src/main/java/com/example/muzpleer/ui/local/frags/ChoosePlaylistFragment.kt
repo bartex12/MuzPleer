@@ -28,6 +28,7 @@ class ChoosePlaylistFragment :Fragment()  {
     private lateinit var adapter: PlaylistChooseAdapter
     private var songId: Long = -1L
     private var songTitle: String = ""
+    private var excludePlaylistId: Long = -1L
     private var previousTitle: String? = null
 
     companion object {
@@ -35,6 +36,7 @@ class ChoosePlaylistFragment :Fragment()  {
         const val TAG1 = "ChoosePlaylistFragment"
         private const val ARG_SONG_ID = "song_id"
         private const val ARG_SONG_TITLE = "song_title"
+        private const val ARG_EXCLUDE_PLAYLIST_ID = "exclude_playlist_id"  //плейлист, который в списке не показываем (откуда пришли)
         private const val KEY_PREV_TITLE = "prev_title"
 
         fun newInstance(songId: Long, songTitle: String): ChoosePlaylistFragment {
@@ -54,6 +56,7 @@ class ChoosePlaylistFragment :Fragment()  {
         arguments?.let {
             songId = it.getLong(ARG_SONG_ID, -1L)
             songTitle = it.getString(ARG_SONG_TITLE, "")
+            excludePlaylistId = it.getLong(ARG_EXCLUDE_PLAYLIST_ID, -1L)
         }
         //заголовок экрана, с которого пришли: вернём его, уходя отсюда
         previousTitle = savedInstanceState?.getString(KEY_PREV_TITLE)
@@ -105,7 +108,7 @@ class ChoosePlaylistFragment :Fragment()  {
 
         // Поиск показываем, только если есть из чего выбирать; без плейлистов - надпись
         playlistsViewModel.playlists.observe(viewLifecycleOwner) { all ->
-            val hasPlaylists = all.any { it.id != -1L }
+            val hasPlaylists = all.any { it.id != -1L && it.id != excludePlaylistId }
             //плейлистов нет вообще: вместо пустого списка надпись
             binding.tvNoPlaylists.visibility = if (hasPlaylists) View.GONE else View.VISIBLE
             binding.rvPlaylists.visibility = if (hasPlaylists) View.VISIBLE else View.GONE
@@ -114,9 +117,9 @@ class ChoosePlaylistFragment :Fragment()  {
 
         // Наблюдаем за списком плейлистов с правильным LifecycleOwner
         playlistsViewModel.filteredPlaylists.observe(viewLifecycleOwner) { playlists ->
-            adapter.playlists = playlists.filter { it.id != -1L }
+            adapter.playlists = playlists.filter { it.id != -1L && it.id != excludePlaylistId }
             //«ничего не найдено» только если плейлисты есть, но поиск их отсёк
-            val hasAny = playlistsViewModel.playlists.value?.any { it.id != -1L } == true
+            val hasAny = playlistsViewModel.playlists.value?.any { it.id != -1L && it.id != excludePlaylistId } == true
             binding.tvEmptyPlaylistsSelect.visibility =
                 if (playlists.isEmpty() && hasAny) View.VISIBLE else View.GONE
         }

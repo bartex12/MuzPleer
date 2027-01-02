@@ -26,6 +26,7 @@ import androidx.core.graphics.drawable.toDrawable
 import androidx.core.net.toUri
 import androidx.core.view.isVisible
 import androidx.lifecycle.LifecycleOwner
+import android.os.Bundle
 import androidx.navigation.findNavController
 import androidx.recyclerview.widget.ItemTouchHelper
 import androidx.recyclerview.widget.RecyclerView
@@ -239,6 +240,17 @@ class SongsPlaylistAdapter(   private val viewModel: SharedViewModel,
         itemAddFav.setOnClickListener { favoritesViewModel.toggleFavorite(song); popup.dismiss() }
 
         itemRemFav.setOnClickListener { favoritesViewModel.toggleFavorite(song); popup.dismiss() }
+
+        popupView.findViewById<TextView>(R.id.itemAddSongToOtherPlaylist).setOnClickListener {
+            //экран «Выбор плейлиста»; текущий плейлист в нём не показываем
+            val bundle = Bundle().apply {
+                putLong("song_id", song.id)
+                putString("song_title", song.title)
+                putLong("exclude_playlist_id", playlistsViewModel.getCurrentPlaylist()?.id ?: -1L)
+            }
+            view.findNavController().navigate(R.id.choosePlaylistFragment, bundle)
+            popup.dismiss()
+        }
 
         popupView.findViewById<TextView>(R.id.itemRemoveSongFromPlaylist).setOnClickListener {
             showDeleteDialog(context, song)
