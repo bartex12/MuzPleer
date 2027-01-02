@@ -49,4 +49,18 @@
         android:summary="@string/pref_duplicates_summary"
         app:icon="@drawable/ic_duplicates_24" />
 
+    <Preference
+        android:key="pref_export_data"
+        android:layout="@layout/preference_item_white"
+        android:title="@string/backup_export"
+        android:summary="@string/pref_backup_export_summary"
+        app:icon="@drawable/ic_export_24" />
+
+    <Preference
+        android:key="pref_import_data"
+        android:layout="@layout/preference_item_white"
+        android:title="@string/backup_import"
+        android:summary="@string/pref_backup_import_summary"
+        app:icon="@drawable/ic_import_24" />
+
 </PreferenceScreen>

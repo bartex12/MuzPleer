@@ -20,6 +20,13 @@ class SettingsFragment : PreferenceFragmentCompat() {
         findPreference<androidx.preference.Preference>("pref_duplicates")?.setOnPreferenceClickListener {
             findNavController().navigate(R.id.duplicatesFragment); true
         }
+        //плейлисты и избранное - в файл и обратно (окна выбора файла и диалоги ведёт MainActivity)
+        findPreference<androidx.preference.Preference>("pref_export_data")?.setOnPreferenceClickListener {
+            (requireActivity() as com.example.muzpleer.MainActivity).startDataExport(); true
+        }
+        findPreference<androidx.preference.Preference>("pref_import_data")?.setOnPreferenceClickListener {
+            (requireActivity() as com.example.muzpleer.MainActivity).startDataImport(); true
+        }
     }
 
     override fun onResume() {

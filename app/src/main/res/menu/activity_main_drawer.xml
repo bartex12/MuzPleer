@@ -9,22 +9,10 @@
             android:checkable="false"
             android:icon="@drawable/outline_sync_24"
             android:title="@string/update_data" />
-        <!-- «Скачать трек» скрыт из шторки (экран и код сохранены): на его месте экспорт и импорт данных -->
         <item
             android:id="@+id/nav_download"
             android:icon="@drawable/ic_download_24"
-            android:visible="false"
             android:title="@string/download_track" />
-        <item
-            android:id="@+id/nav_export_data"
-            android:checkable="false"
-            android:icon="@drawable/ic_export_24"
-            android:title="@string/backup_export" />
-        <item
-            android:id="@+id/nav_import_data"
-            android:checkable="false"
-            android:icon="@drawable/ic_import_24"
-            android:title="@string/backup_import" />
         <item
             android:id="@+id/nav_equalizer"
             android:icon="@drawable/ic_equalizer_24"
