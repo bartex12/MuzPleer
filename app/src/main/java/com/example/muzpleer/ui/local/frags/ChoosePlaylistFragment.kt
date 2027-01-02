@@ -111,6 +111,9 @@ class ChoosePlaylistFragment :Fragment()  {
             val hasPlaylists = all.any { it.id != -1L && it.id != excludePlaylistId }
             //плейлистов нет вообще: вместо пустого списка надпись
             binding.tvNoPlaylists.visibility = if (hasPlaylists) View.GONE else View.VISIBLE
+            //плейлисты есть, но единственный из них - тот, откуда пришли: надпись «нет других», а не «нет плейлистов»
+            binding.tvNoPlaylists.setText(
+                if (all.any { it.id != -1L }) R.string.no_other_playlists else R.string.no_playlists_yet)
             binding.rvPlaylists.visibility = if (hasPlaylists) View.VISIBLE else View.GONE
             if (!hasPlaylists) binding.tvEmptyPlaylistsSelect.visibility = View.GONE
         }
