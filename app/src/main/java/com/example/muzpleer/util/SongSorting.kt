@@ -29,7 +29,7 @@ fun sortSongsBy(
 }
 
 /**
- * Сортировка альбомов, плейлистов, папок, исполнителей: по названию, числу треков (альбомов), месту в памяти или общей продолжительности.
+ * Сортировка альбомов, плейлистов, папок, исполнителей: по названию, числу треков (альбомов), месту в памяти, общей продолжительности или дате добавления (если передана).
  * Для NONE и неподходящих полей список возвращается как есть.
  */
 fun <T> sortItemsBy(
@@ -40,7 +40,8 @@ fun <T> sortItemsBy(
     count: (T) -> Int,
     duration: (T) -> Long,
     path: (T) -> String = { "" },
-    albumCount: (T) -> Int = { 0 }
+    albumCount: (T) -> Int = { 0 },
+    dateAdded: (T) -> Long = { 0L }
 ): List<T> {
     val result = when (field) {
         SongSortField.TITLE -> sortByText(items, title)
@@ -48,6 +49,7 @@ fun <T> sortItemsBy(
         SongSortField.ALBUM_COUNT -> items.sortedBy(albumCount)
         SongSortField.PATH -> sortByText(items, path)
         SongSortField.DURATION -> items.sortedBy(duration)
+        SongSortField.DATE_ADDED -> items.sortedBy(dateAdded)
         else -> return items
     }
     return if (ascending) result else result.reversed()
