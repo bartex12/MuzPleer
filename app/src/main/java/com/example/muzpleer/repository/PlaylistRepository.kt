@@ -19,6 +19,10 @@ class PlaylistRepository(
     companion object{
         const val TAG= "33333"
     }
+    /** Дата добавления файла на устройство (мс) по id песни - для сортировки песен плейлиста по дате. */
+    suspend fun getDatesAdded(ids: List<Long>): Map<Long, Long> =
+        ids.associateWith { songDao.getById(it)?.dateAdded ?: 0L }
+
     suspend fun getAllPlaylists(): List<Playlist> {
         val listOfPlaylists = playlistDao.getAllPlaylists().map { it.toPlaylist(getSongsForPlaylist(it.id)) }
         Log.d(TAG, "PlaylistRepository getAllPlaylists: listOfPlaylists size = ${listOfPlaylists.size}  ")

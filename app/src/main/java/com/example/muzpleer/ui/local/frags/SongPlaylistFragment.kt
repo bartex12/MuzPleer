@@ -340,7 +340,7 @@ class SongPlaylistFragment:Fragment() {
     //панель «Сортировать по»: «Без сортировки» - порядок плейлиста, заданный перетаскиванием (по умолчанию)
     private fun setupSortPanel() {
         binding.sortPanel.setAvailable(setOf(SongSortField.NONE, SongSortField.TITLE,
-            SongSortField.ARTIST, SongSortField.DURATION))
+            SongSortField.ARTIST, SongSortField.DURATION, SongSortField.DATE_ADDED))
         binding.sortPanel.bind({ playlistsViewModel.songSortField }, { playlistsViewModel.songSortAscending }) { field, asc ->
             playlistsViewModel.setSongSort(playlistId, field, asc)
             if (field != SongSortField.NONE && isEditMode) toggleEditMode()

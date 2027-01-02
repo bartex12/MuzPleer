@@ -95,11 +95,27 @@ class PlaylistsViewModel(
         private set
     private var songSortPlaylistId = -1L  //для какого плейлиста действует сортировка
 
+    //дата добавления файла песни на устройство по id песни (нужна для сортировки по дате)
+    private var songDates: Map<Long, Long> = emptyMap()
+
     fun setSongSort(playlistId: Long, field: SongSortField, ascending: Boolean) {
         songSortPlaylistId = playlistId
         songSortField = field
         songSortAscending = ascending
-        _currentFilteredPlaylistSongs.value = _currentFilteredPlaylistSongs.value  //тот же список заново: экран пересортирует его
+        if (field == SongSortField.DATE_ADDED) {
+            //сначала узнаём даты песен, потом обновляем список
+            viewModelScope.launch {
+                try {
+                    val ids = (_currentPlaylistSongs.value ?: emptyList()).map { it.id }
+                    songDates = playlistRepository.getDatesAdded(ids)
+                } catch (e: Exception) {
+                    Log.d(TAG, "#**# PlaylistsViewModel setSongSort dates error = ${e.message}")
+                }
+                _currentFilteredPlaylistSongs.value = _currentFilteredPlaylistSongs.value
+            }
+        } else {
+            _currentFilteredPlaylistSongs.value = _currentFilteredPlaylistSongs.value  //тот же список заново: экран пересортирует его
+        }
     }
 
     /** При открытии другого плейлиста сортировка сбрасывается на «Без сортировки». */
@@ -112,12 +128,13 @@ class PlaylistsViewModel(
     }
 
     /** Порядок треков плейлиста для показа и воспроизведения; при «Без сортировки» список не меняется. */
-    fun sortSongsForDisplay(list: List<Song>): List<Song> = sortSongsBy(list, songSortField, songSortAscending)
+    fun sortSongsForDisplay(list: List<Song>): List<Song> = sortSongsBy(list, songSortField, songSortAscending, songDates)
 
     /** Порядок плейлистов для показа; при «Без сортировки» список не меняется. */
     fun sortForDisplay(list: List<Playlist>): List<Playlist> = sortItemsBy(
         list, sortField, sortAscending,
-        { it.playlistName }, { it.playlistSongs.size }, { p -> p.playlistSongs.sumOf { it.duration.coerceAtLeast(0L) } })
+        { it.playlistName }, { it.playlistSongs.size }, { p -> p.playlistSongs.sumOf { it.duration.coerceAtLeast(0L) } },
+        dateAdded = { it.createdAt })
 
     fun getPositionPlaylist(): Int{  return helper.getPositionPlaylist() }
 

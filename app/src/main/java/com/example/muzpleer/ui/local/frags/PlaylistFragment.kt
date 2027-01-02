@@ -138,7 +138,7 @@ class PlaylistFragment():Fragment() {
             toggleEditMode()
         }
         binding.stripSort.setOnClickListener { binding.sortPanel.toggle() }
-        binding.sortPanel.setAvailable(setOf(SongSortField.NONE, SongSortField.TITLE, SongSortField.COUNT, SongSortField.DURATION))
+        binding.sortPanel.setAvailable(setOf(SongSortField.NONE, SongSortField.TITLE, SongSortField.COUNT, SongSortField.DURATION, SongSortField.DATE_ADDED))
         binding.sortPanel.bind({ playlistsViewModel.sortField }, { playlistsViewModel.sortAscending }) { field, asc ->
             playlistsViewModel.setSort(field, asc)
             if (field != SongSortField.NONE && isEditMode) toggleEditMode()
