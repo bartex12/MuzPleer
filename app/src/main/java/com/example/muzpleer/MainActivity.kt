@@ -80,6 +80,15 @@ class MainActivity : AppCompatActivity() {
     private val artistsViewModel: ArtistsViewModel by viewModel()
     private val foldersViewModel: FoldersViewModel by viewModel()
     private val playlistsViewModel: PlaylistsViewModel by viewModel()
+    private val favoritesViewModel: com.example.muzpleer.ui.local.viewmodel.FavoritesViewModel by viewModel()
+
+    //сохранение плейлистов и избранного в файл и загрузка из файла (пункты шторки)
+    private val dataBackup = com.example.muzpleer.backup.DataBackupController(this) { result, _ ->
+        playlistsViewModel.loadPlaylists()
+        favoritesViewModel.loadFavoriteSongs()
+        //в режиме «Заменить» плейлисты удалены: если музыка играла из одного из них, плеер остановится
+        result.deletedPlaylistIds.forEach { playlistsViewModel.onPlaylistDeleted?.invoke(it) }
+    }
     private lateinit var playerLayout: ConstraintLayout
     private lateinit var title: AppCompatTextView
     private lateinit var artist: TextView
@@ -237,6 +246,14 @@ class MainActivity : AppCompatActivity() {
                     R.id.nav_download -> {
                         Log.d(TAG, "MainActivity onNavigationItemSelected nav_download")
                         navController.navigate(R.id.downloadFragment, null, drawerNavOptions)
+                        true
+                    }
+                    R.id.nav_export_data -> {
+                        dataBackup.startExport()
+                        true
+                    }
+                    R.id.nav_import_data -> {
+                        dataBackup.startImport()
                         true
                     }
                     R.id.nav_equalizer -> {
